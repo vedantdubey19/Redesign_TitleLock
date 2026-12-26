@@ -6,7 +6,7 @@ const TOKEN_KEY = "land_registry_token";
 
 function usernameFor(identifier, role) {
   const value = String(identifier || "").trim().toLowerCase();
-  if (role === "REGISTRAR") return value === "reg1" ? "reg1" : "registrar_noida2";
+  if (role === "REGISTRAR") return value;
   if (role === "AUDITOR") return value === "aud-0094" || value === "auditor1" || value.includes("auditor") ? "auditor1" : value;
   if (role === "BANK") return value.includes("@") ? value.split("@")[0] : value;
   return value.includes("@") ? value.split("@")[0] : value;
@@ -67,6 +67,7 @@ export function AuthProvider({ children }) {
       // directory select the assigned role instead of forcing every login to OWNER.
       loginCitizen: (identifier) => signIn(identifier, ""),
       loginCitizenOtp: (phone, code) => startSession(() => apiPost("/auth/citizen/otp/verify", { phone, code })),
+      loginRegistrarOtp: (badge, code) => startSession(() => apiPost("/auth/registrar/otp/verify", { badge, code })),
       loginRegistrar: (identifier) => signIn(identifier, "REGISTRAR"),
       loginAuditor: (identifier) => signIn(identifier, "AUDITOR"),
       loginBank: (identifier) => signIn(identifier, "BANK"),

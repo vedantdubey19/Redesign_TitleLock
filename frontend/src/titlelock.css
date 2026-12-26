@@ -257,3 +257,20 @@
     margin-top: 10px;
   }
 }
+
+.tl-registrar-login .tl-login-grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 520px;
+  padding-inline: 16px;
+}
+.tl-registrar-login h1 {
+  margin: 0 0 6px;
+  color: var(--tl-text);
+  font-size: clamp(24px, 5vw, 34px);
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+@media (max-width: 760px) {
+  .tl-registrar-login .tl-demo-info { margin-block: 12px; }
+  .tl-registrar-login .tl-auth-field { padding-block: 10px; }
+}

@@ -157,3 +157,18 @@ body :is(button, a, input, select, textarea):focus-visible {
   .tl-signup-otp { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .tl-signup-otp-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 }
+
+body .tl-registrar-login {
+  --glass-accent: #12635b;
+  --tl-gold: #12635b;
+  background: linear-gradient(135deg, #e8f5f0, #f7faf3 58%, #e7f4f1);
+}
+.tl-registrar-login .tl-login-shade { background: #effbf4a8; }
+.tl-registrar-login .tl-login-card { background: linear-gradient(145deg, #fffffff0, #edf9f4d9) !important; }
+body .tl-registrar-login .tl-gold-button {
+  background: linear-gradient(145deg, #effbf4, #cdeee4) !important;
+  border-color: #bcdfd5;
+  color: #164e46;
+}
+.tl-registrar-otp { margin-top: 12px; }
+.tl-registrar-otp .tl-signup-otp-actions { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
