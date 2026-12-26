@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext.jsx";
-import { AuthShell } from "../../components/auth/AuthShell.jsx";
-import { PasswordInput } from "../../components/auth/PasswordInput.jsx";
-import { AuthError } from "../../components/auth/AuthError.jsx";
-import { DemoCredentials } from "../../components/auth/DemoCredentials.jsx";
+import { useAuth } from "../../../context/AuthContext.jsx";
+import { AuthShell } from "../../../components/auth/AuthShell.jsx";
+import { PasswordInput } from "../../../components/auth/PasswordInput.jsx";
+import { AuthError } from "../../../components/auth/AuthError.jsx";
+import { DemoCredentials } from "../../../components/auth/DemoCredentials.jsx";
 import { BadgeCheck, Landmark, Mail, ArrowRight, Shield, AlertTriangle } from "lucide-react";
 
 export function RegistrarAuthPage() {

@@ -2,31 +2,31 @@ import React, { useRef, useEffect, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 const CENTER = [77.504, 28.4744];
 const STYLE = "/map-assets/styles/liberty";
-const EMPTY = {version:8, sources:{}, layers:[{id:'base', type:'background', paint:{'background-color':'#161616'}}]};
+const EMPTY = {version:8, sources:{}, layers:[{id:'base', type:'background', paint:{'background-color':'#f0efe9'}}]};
 const isReduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const statusColor = status => /^(VERIFIED|CLEAR)$/.test(status || "") ? '#f0ce8d' : /FROZEN|DISPUTED|HIGH_RISK/.test(status || "") ? '#e48375' : '#d8a65d';
-function recolor(style, light) {
+function recolor(style) {
   for (const layer of style.layers || []) {
     const id = (layer.id+' '+(layer['source-layer']||'')).toLowerCase();
     const p = layer.paint ||= {};
-    if(layer.type==='background') p['background-color']=light?'#e5e4dc':'#171717';
+    if(layer.type==='background') p['background-color']='#e5e4dc';
     if(layer.type==='fill'){
-      p['fill-color'] = /water/.test(id)?(light?'#bfdae3':'#182a35'):/park|forest|wood|grass|landcover/.test(id)?(light?'#c8d7c0':'#212121'):/building/.test(id)?(light?'#aead9d':'#8b7857'):/landuse|landcover/.test(id)?(light?'#deddd2':'#222222'):(light?'#e2e1da':'#242424');
+      p['fill-color'] = /water/.test(id)?'#bfdae3':/park|forest|wood|grass|landcover/.test(id)?'#c8d7c0':/building/.test(id)?'#aead9d':/landuse|landcover/.test(id)?'#deddd2':'#e2e1da';
     }
-    if(layer.type==='line' && /road|transport|bridge|tunnel|highway|motorway/.test(id)) p['line-color']=/motorway|trunk|primary/.test(id)?(light?'#c1ad89':'#9b8865'):(light?'#c9c8bc':'#494949');
-    if(layer.type==='line' && /boundary/.test(id)) p['line-color']=light?'#a5afa9':'#575757';
+    if(layer.type==='line' && /road|transport|bridge|tunnel|highway|motorway/.test(id)) p['line-color']=/motorway|trunk|primary/.test(id)?'#c1ad89':'#c9c8bc';
+    if(layer.type==='line' && /boundary/.test(id)) p['line-color']='#a5afa9';
     if(layer.type==='symbol'){
-      p['text-color']=light?'#4b514c':'#d0c9b8';p['text-halo-color']=light?'#efeee7':'#191919';p['text-halo-width']=1.3;
+      p['text-color']='#4b514c';p['text-halo-color']='#efeee7';p['text-halo-width']=1.3;
     }
     if(layer.type==='fill-extrusion') {
-      p['fill-extrusion-color']=light?'#b3a17c':'#e6c88e';
+      p['fill-extrusion-color']='#b3a17c';
     }
   }
   const foot=style.layers.find(l=>l.type==='fill'&&l.source&&/building/.test(l['source-layer']||''));
   const native=style.layers.some(l=>l.type==='fill-extrusion'&&/building/.test(l['source-layer']||l.id));
   if(foot&&!native) {
     const idx=style.layers.findIndex(l=>l.type==='symbol');
-    style.layers.splice(idx<0?style.layers.length:idx,0,{id:'tl-buildings',type:'fill-extrusion',source:foot.source,'source-layer':foot['source-layer'],minzoom:13,paint:{'fill-extrusion-color':light?'#bea987':'#e9cc93','fill-extrusion-height':['coalesce',['to-number',['get','render_height']],['to-number',['get','height']],8],'fill-extrusion-base':['coalesce',['to-number',['get','render_min_height']],0],'fill-extrusion-opacity':0.85}});
+    style.layers.splice(idx<0?style.layers.length:idx,0,{id:'tl-buildings',type:'fill-extrusion',source:foot.source,'source-layer':foot['source-layer'],minzoom:13,paint:{'fill-extrusion-color':'#bea987','fill-extrusion-height':['coalesce',['to-number',['get','render_height']],['to-number',['get','height']],8],'fill-extrusion-base':['coalesce',['to-number',['get','render_min_height']],0],'fill-extrusion-opacity':0.85}});
   }
   return style;
 }
@@ -43,7 +43,7 @@ function addParcels(map,data){
   map.addLayer({id:'tl-parcel-fill',type:'fill',source:'tl-parcels',paint:{'fill-color':['get','color'],'fill-opacity':['case',['==',['get','selected'],1],0.65,0.24]}});
   map.addLayer({id:'tl-parcel-outline',type:'line',source:'tl-parcels',paint:{'line-color':['case',['==',['get','selected'],1],'#fff2b9',['get','color']],'line-width':['case',['==',['get','selected'],1],4,2],'line-opacity':0.95}});
 }
-export function RegistryMap({parcels, selected, onSelect, onReady, onStatus, view3d, light, satellite, buildings, showParcels, resetSignal, retrySignal}){
+export function RegistryMap({parcels, selected, onSelect, onReady, onStatus, view3d, satellite, buildings, showParcels, resetSignal, retrySignal}){
   const host=useRef(null), mapRef=useRef(null), styleRef=useRef(null), current=useRef({}), initialFit=useRef(false);
   const [loaded,setLoaded]=useState(false);
   current.current={parcels,selected,onSelect,onReady,onStatus,view3d,buildings,showParcels,satellite};
@@ -90,11 +90,11 @@ export function RegistryMap({parcels, selected, onSelect, onReady, onStatus, vie
       let style=styleRef.current;
       if(!style){let res=await fetch(STYLE,{signal:controller.signal});if(!res.ok||!res.headers.get('content-type')?.includes('json'))res=await fetch('https://tiles.openfreemap.org/styles/liberty',{signal:controller.signal});if(!res.ok)throw Error('Map provider unavailable');style=await res.json();styleRef.current=style;}
       if(!alive)return;
-      map.setStyle(recolor(structuredClone(style),light));
+      map.setStyle(recolor(structuredClone(style)));
       current.current.onStatus('ready');
     }catch{if(alive)current.current.onStatus('limited');}finally{clearTimeout(timeout);}})();
     return()=>{alive=false;controller.abort();clearTimeout(timeout);};
-  },[loaded,light,retrySignal]);
+  },[loaded,retrySignal]);
   useEffect(()=>{const map=mapRef.current;if(!map||!loaded)return;
     apply(map);
     if(parcels.length&&!initialFit.current){initialFit.current=true;fit(map,parcels,false);}

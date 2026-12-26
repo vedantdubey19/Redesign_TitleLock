@@ -1,0 +1,159 @@
+:root {
+  color-scheme: light;
+  --glass-ink: #17263f;
+  --glass-accent: #2459a3;
+  --glass-border: #ffffffed;
+  --glass-panel: #f9fcffba;
+  --glass-overlay: #f8fbfff0;
+  --glass-shadow: 0 1px 2px #1837550c, 0 12px 34px #2348701a;
+  --glass-background: radial-gradient(ellipse at 14% 6%, #d9eaff 0, transparent 55%),
+    radial-gradient(ellipse at 86% 26%, #eee4fb 0, transparent 56%), #f3f7fd;
+  --glass-ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+body, .tl-citizen, .tl-boot,
+body :is(div, main).min-h-screen[class*="bg-[#F7F9FC]"] {
+  background: var(--glass-background);
+}
+
+body :is(.tl-login, .tl-citizen, .tl-explorer, .font-sans) {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+body :is(.tl-glass, .tl-login-card, .tl-workspace-nav, .tl-account-menu),
+body :is(section, article, aside, div, form).bg-white:is(.rounded-xl, .rounded-2xl, .rounded-3xl, .shadow-card) {
+  background: linear-gradient(145deg, #ffffffdb, transparent 75%), var(--glass-panel) !important;
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+body :is(.tl-glass, .tl-login-card, .tl-account-menu),
+body header.bg-white {
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+}
+
+body :is(.tl-account-menu, .tl-official-menu),
+body :is(div, nav).absolute.bg-white:is(.shadow-lg, .shadow-xl) {
+  background: var(--glass-overlay) !important;
+  border-color: var(--glass-border);
+  box-shadow: 0 14px 36px #23487029, inset 0 1px #fff;
+}
+
+body :is(.tl-workspace-header, header.bg-white),
+body :is(aside, nav).sticky.bg-white {
+  background: #f7fbffdb !important;
+  border-color: #dbe7f5;
+}
+
+body :is(.tl-citizen-content, .tl-login, .tl-workspace-header, .tl-explorer) {
+  --tl-text: var(--glass-ink);
+  --workspace-text: var(--glass-ink);
+  --workspace-gold: var(--glass-accent);
+  --tl-gold: var(--glass-accent);
+}
+
+body .tl-citizen-welcome {
+  background: linear-gradient(95deg, #f6fbfff5 28%, #e8f3ffbf), url('/login-city.png') center 55% / cover !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-shadow);
+}
+body .tl-citizen-welcome :is(h1, p, .font-mono) { color: var(--glass-ink) !important; }
+
+body :is(.tl-auth-field, .tl-citizen-search, .tl-demo-toggle, .tl-back-link),
+body :is(input, select, textarea).bg-white {
+  background: #f5f9ffd9;
+  border-color: #dce7f4;
+}
+
+body :is(.tl-gold-button, .tl-map-citizen) {
+  background: linear-gradient(145deg, #fff, #deebff) !important;
+  border: 1px solid #d0e1fa;
+  color: #1d467e;
+  box-shadow: 0 4px 14px #2459a31f, inset 0 1px 0 #fff;
+}
+
+body :is(.tl-top-tools button, .tl-workspace-nav > a, .tl-map-more, .tl-avatar, .tl-login-card-mark) {
+  border-radius: 13px;
+}
+body :is(.tl-workspace-nav .active, .tl-top-tools .tl-top-active, .tl-avatar, .tl-login-card-mark) {
+  background: #deeaff;
+  color: #244c81;
+}
+body .tl-workspace-services > button[aria-expanded="true"] { background: #deeaff; }
+
+body :is(.tl-login, .tl-citizen, .tl-explorer) :is(button, a):focus-visible,
+body :is(button, a, input, select, textarea):focus-visible {
+  outline-color: #2459a3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body :is(button, a).tl-gold-button,
+  body :is(.tl-citizen-link, .tl-map-more, .tl-map-citizen, .tl-user-trigger, .tl-top-tools button, .tl-account-menu > button, .tl-account-menu > a) {
+    transition: background-color 180ms var(--glass-ease), color 180ms var(--glass-ease), box-shadow 220ms var(--glass-ease), scale 180ms var(--glass-ease);
+  }
+
+  body :is(.tl-gold-button, .tl-citizen-link, .tl-map-more, .tl-map-citizen, .tl-user-trigger, .tl-top-tools button):active:not(:disabled) {
+    scale: .97;
+  }
+
+  body :is(.tl-auth-compact .tl-back-link, .tl-services-menu, .tl-citizen-search, form.bg-white) {
+    animation: glass-appear 230ms var(--glass-ease) both;
+  }
+}
+
+@keyframes glass-appear {
+  from { opacity: 0; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.tl-signout-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(390px, calc(100% - 32px));
+  padding: 22px;
+  color: var(--glass-ink);
+  background: var(--glass-overlay);
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(24px) saturate(145%);
+}
+.tl-signout-dialog::backdrop { background: #25395345; }
+.tl-signout-dialog h2 { font-size: 20px; font-weight: 700; }
+.tl-signout-dialog p { margin-top: 6px; color: #47566a; font-size: 14px; }
+.tl-signout-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.tl-signout-actions button { min-height: 42px; padding: 8px 14px; border-radius: 12px; background: #eaf1fa; font-size: 14px; font-weight: 650; }
+.tl-signout-actions .tl-signout-confirm { background: #9c2a2c; color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  .tl-signout-dialog[open] { animation: glass-appear 180ms var(--glass-ease) both; }
+}
+
+.tl-otp-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(3px, 1vw, 8px);
+}
+.tl-otp-boxes input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  text-align: center;
+  border: 1px solid #cbdbee;
+  border-radius: 11px;
+  background: #f5f9ffd9;
+  color: var(--glass-ink);
+  font-size: 17px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.tl-otp-boxes input:focus {
+  outline: 2px solid var(--glass-accent);
+  outline-offset: 1px;
+}
+.tl-signup-otp { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+@media (max-width: 400px) {
+  .tl-signup-otp { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .tl-signup-otp-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+}

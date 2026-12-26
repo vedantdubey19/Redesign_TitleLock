@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext.jsx";
-import { AuthShell } from "../../components/auth/AuthShell.jsx";
-import { PasswordInput } from "../../components/auth/PasswordInput.jsx";
-import { AuthError } from "../../components/auth/AuthError.jsx";
-import { DigiLockerModal } from "../../components/auth/DigiLockerModal.jsx";
-import { DemoCredentials } from "../../components/auth/DemoCredentials.jsx";
+import { useAuth } from "../../../context/AuthContext.jsx";
+import { AuthShell } from "../../../components/auth/AuthShell.jsx";
+import { PasswordInput } from "../../../components/auth/PasswordInput.jsx";
+import { AuthError } from "../../../components/auth/AuthError.jsx";
+import { DigiLockerModal } from "../../../components/auth/DigiLockerModal.jsx";
+import { DemoCredentials } from "../../../components/auth/DemoCredentials.jsx";
 import { Mail, User, ShieldCheck, ArrowRight, Lock, CheckCircle2 } from "lucide-react";
 
 export function CitizenAuthPage() {

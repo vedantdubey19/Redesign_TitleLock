@@ -1,3 +1,4 @@
+import { MotionConfig } from "framer-motion";
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { ProtectedRoute } from "./routes/ProtectedRoute.jsx";
@@ -17,8 +18,9 @@ import { AccessDenied } from "./views/auth/AccessDenied.jsx";
 import { WorkflowPage } from "./views/Workflow.jsx";
 
 // Auth Pages
-import { CitizenAuth } from "./views/auth/CitizenAuth.jsx";
-import { RegistrarAuth } from "./views/auth/RegistrarAuth.jsx";
+import { CitizenAuth } from "./views/auth/citizen-login/CitizenAuth.jsx";
+import { CitizenSignup } from "./views/auth/citizen-login/CitizenSignup.jsx";
+import { RegistrarAuth } from "./views/auth/registrar-login/RegistrarAuth.jsx";
 import { AuditorAuth } from "./views/auth/AuditorAuth.jsx";
 import { BankAuth } from "./views/auth/BankAuth.jsx";
 // Citizen Portal Pages
@@ -69,6 +71,7 @@ import { BankAccount } from "./views/bank/BankAccount.jsx";
 
 export default function App() {
   return (
+    <MotionConfig reducedMotion="user">
     <ErrorBoundary>
       <Routes>
         {/* ==================================================== */}
@@ -83,9 +86,11 @@ export default function App() {
         {/* Auth Routes */}
         <Route path="/auth/citizen" element={<CitizenAuth />} />
         <Route path="/citizen/login" element={<CitizenAuth />} />
+        <Route path="/citizen/signup" element={<CitizenSignup />} />
         <Route path="/verify" element={<ExplorerPage />} />
         <Route path="/citizen/transactions" element={<Navigate to="/citizen/transfers" replace />} />
         <Route path="/auth/registrar" element={<RegistrarAuth />} />
+        <Route path="/registrar/login" element={<RegistrarAuth />} />
         <Route path="/auth/auditor" element={<AuditorAuth />} />
         <Route path="/auth/bank" element={<BankAuth />} />
 
@@ -630,5 +635,6 @@ export default function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
     </ErrorBoundary>
+    </MotionConfig>
   );
 }

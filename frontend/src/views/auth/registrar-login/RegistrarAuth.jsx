@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext.jsx";
-import { DemoCredentials } from "../../components/auth/DemoCredentials.jsx";
+import { useAuth } from "../../../context/AuthContext.jsx";
+import { DemoCredentials } from "../../../components/auth/DemoCredentials.jsx";
 import { BadgeCheck, ShieldAlert, ArrowRight, Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
 
 /**

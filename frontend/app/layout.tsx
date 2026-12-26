@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import '../src/index.css';
 import '../src/titlelock.css';
 import '../src/property-workspace.css';
+import '../src/glass.css';
 
 export const metadata: Metadata = {
   title: 'TitleLock — Explore land. Verify titles.',

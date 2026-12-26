@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { currentSession, login as apiLogin, logout as apiLogout, setUnauthorizedHandler } from "../lib/api.js";
+import { apiPost, currentSession, login as apiLogin, logout as apiLogout, setUnauthorizedHandler } from "../lib/api.js";
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = "land_registry_token";
@@ -40,9 +40,9 @@ export function AuthProvider({ children }) {
     return () => setUnauthorizedHandler(null);
   }, [token]);
 
-  async function signIn(identifier, role) {
+  async function startSession(authenticate) {
     try {
-      const response = await apiLogin(usernameFor(identifier, role), role);
+      const response = await authenticate();
       const liveUser = { ...response, name: response.name || response.username?.replace(/\b\w/g, c => c.toUpperCase()), roles: [response.role], active_role: response.role };
       localStorage.setItem(TOKEN_KEY, response.token);
       setToken(response.token);
@@ -52,6 +52,8 @@ export function AuthProvider({ children }) {
       return errorResult(error);
     }
   }
+
+  const signIn = (identifier, role) => startSession(() => apiLogin(usernameFor(identifier, role), role));
 
   const value = useMemo(() => {
     const roles = user?.roles || [];
@@ -64,6 +66,7 @@ export function AuthProvider({ children }) {
       // Citizen identities may be an owner, buyer, or nominee. Let the server
       // directory select the assigned role instead of forcing every login to OWNER.
       loginCitizen: (identifier) => signIn(identifier, ""),
+      loginCitizenOtp: (phone, code) => startSession(() => apiPost("/auth/citizen/otp/verify", { phone, code })),
       loginRegistrar: (identifier) => signIn(identifier, "REGISTRAR"),
       loginAuditor: (identifier) => signIn(identifier, "AUDITOR"),
       loginBank: (identifier) => signIn(identifier, "BANK"),

@@ -1,7 +1,7 @@
 import React, {useState,useEffect,useMemo,useCallback} from 'react';
 import { Link, useNavigate,useParams,useSearchParams } from 'react-router-dom';
 import { AnimatePresence,motion } from 'framer-motion';
-import { Home,FileText,ArrowRightLeft,Map as MapIcon,Search,SlidersHorizontal,ChevronDown,ChevronLeft,ChevronRight,PanelLeftClose,PanelLeftOpen,UserRound,ArrowUpRight,Layers,Plus,Minus,Compass,LocateFixed,RotateCcw,Sun,Moon,ShieldCheck,X,MapPin,Info,Building2,RefreshCw,Check,HelpCircle,ArrowRight,ScanLine } from 'lucide-react';
+import { Home,FileText,ArrowRightLeft,Map as MapIcon,Search,SlidersHorizontal,ChevronDown,ChevronLeft,ChevronRight,PanelLeftClose,PanelLeftOpen,UserRound,Layers,Plus,Minus,Compass,LocateFixed,RotateCcw,ShieldCheck,X,MapPin,Info,Ellipsis,Building2,RefreshCw,Check,ArrowRight,ScanLine } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useLiveResource, parcelService } from '../../services/liveData.js';
 import { Brand } from '../../components/redesign/Brand.jsx';
@@ -16,8 +16,9 @@ export function ExplorerPage(){
   const {isCitizen}=useAuth(); const nav=useNavigate();
   const {ulpin}=useParams();const [params,setParams]=useSearchParams();
   const [query,setQuery]=useState(''),[status,setStatus]=useState('All'),[landUse,setLandUse]=useState('All'),[area,setArea]=useState(null);
-  const [is3d,set3d]=useState(true),[light,setLight]=useState(false),[satellite,setSatellite]=useState(false),[buildings,setBuildings]=useState(true),[showParcels,setShowParcels]=useState(true);
-  const [panels,setPanels]=useState(true),[navOpen,setNavOpen]=useState(true),[filtersOpen,setFiltersOpen]=useState(true),[layersOpen,setLayersOpen]=useState(false),[officialOpen,setOfficialOpen]=useState(false);
+  const [is3d,set3d]=useState(true),[satellite,setSatellite]=useState(false),[buildings,setBuildings]=useState(true),[showParcels,setShowParcels]=useState(true);
+  const [panels,setPanels]=useState(true),[navOpen,setNavOpen]=useState(true),[filtersOpen,setFiltersOpen]=useState(true),[layersOpen,setLayersOpen]=useState(false);
+  const [controlsOpen,setControlsOpen]=useState(false);
   const [verification,setVerification]=useState(null),[verifyBusy,setVerifyBusy]=useState(false);
   const [selected,setSelected]=useState(null),[map,setMap]=useState(null),[mapStatus,setMapStatus]=useState('loading'),[reset,setReset]=useState(0),[notice,setNotice]=useState('');
   const maxArea=Math.max(100,...parcels.map(p=>Number(p.area_sqm)||0));
@@ -28,7 +29,16 @@ export function ExplorerPage(){
   useEffect(()=>{document.body.classList.add('public-map-page');return()=>document.body.classList.remove('public-map-page');},[]);
   const select=useCallback(p=>{setSelected(p);setParams({ulpin:p.ulpin},{replace:true});},[setParams]);
   const close=useCallback(()=>{setSelected(null);if(ulpin)nav('/',{replace:true});else setParams({},{replace:true});},[ulpin,nav,setParams]);
-  useEffect(()=>{const listener=e=>{if(e.key==='Escape'){close();setLayersOpen(false);setOfficialOpen(false);}};window.addEventListener('keydown',listener);return()=>window.removeEventListener('keydown',listener)},[close]);
+  useEffect(()=>{
+    function dismiss(event){
+      if(event.key!=='Escape')return;
+      if(layersOpen)setLayersOpen(false);
+      else if(controlsOpen)setControlsOpen(false);
+      else close();
+    }
+    window.addEventListener('keydown',dismiss);
+    return()=>window.removeEventListener('keydown',dismiss);
+  },[close,controlsOpen,layersOpen]);
   useEffect(()=>{setVerification(null);setVerifyBusy(false)},[selected?.ulpin]);
   async function verifyParcel(){
     const id=selected?.ulpin;if(!id)return;setVerifyBusy(true);
@@ -39,25 +49,17 @@ export function ExplorerPage(){
   const locate=()=>{if(!navigator.geolocation){setNotice('Location is not available on this device.');return;}navigator.geolocation.getCurrentPosition(p=>{map?.flyTo({center:[p.coords.longitude,p.coords.latitude],zoom:14});setNotice('Map centered on your location.');},()=>setNotice('Location permission was unavailable.'));};
   const controls=[{icon:Layers,label:'Map layers',action:()=>setLayersOpen(v=>!v),active:layersOpen},{icon:LocateFixed,label:'My location',action:locate},{icon:RotateCcw,label:'Reset view',action:()=>setReset(v=>v+1)},{icon:Compass,label:'Reset north',action:()=>map?.easeTo({bearing:0,duration:400})},{label:is3d?'Switch to 2D':'Switch to 3D',text:is3d?'2D':'3D',action:()=>set3d(v=>!v)},{icon:Plus,label:'Zoom in',action:()=>map?.zoomIn()},{icon:Minus,label:'Zoom out',action:()=>map?.zoomOut()}];
   function clearFilters(){setQuery('');setStatus('All');setLandUse('All');setArea(null);}
-  return <main className={'tl-explorer'+(light?' tl-map-light':'')}>
+  return <main className="tl-explorer tl-map-light">
     <div className="tl-map-backdrop"/>
-    <RegistryMap parcels={filtered} selected={selected} onSelect={select} onReady={setMap} onStatus={setMapStatus} view3d={is3d} light={light} satellite={satellite} buildings={buildings} showParcels={showParcels} resetSignal={reset} retrySignal={mapRetry}/>
+    <RegistryMap parcels={filtered} selected={selected} onSelect={select} onReady={setMap} onStatus={setMapStatus} view3d={is3d} satellite={satellite} buildings={buildings} showParcels={showParcels} resetSignal={reset} retrySignal={mapRetry}/>
     {mapStatus==='unavailable'&&<div className="tl-map-unavailable"><span>Interactive map unavailable on this device.</span><small>Search registry records using the explorer.</small></div>}
     <div className="tl-map-vignette"/>
     <motion.header className="tl-map-top" initial={{opacity:0,y:-10}} animate={{opacity:1,y:0}}>
-      <div className="tl-top-tools tl-glass">
-        <button className="tl-top-active" onClick={()=>{setPanels(true);setFiltersOpen(true)}}><MapIcon size={16}/> <span>Explore</span></button>
-        <Link to="/how-it-works"><HelpCircle size={16}/><span>Guide</span></Link>
-        <button onClick={()=>{setPanels(true);setFiltersOpen(true);if(selected)verifyParcel();else setNotice("Select a parcel to check its blockchain record.");}}><ShieldCheck size={16}/><span>Verification</span></button>
-        <button onClick={()=>setLight(v=>!v)} title="Switch map theme" aria-label="Switch map theme">{light?<Moon size={17}/>:<Sun size={17}/>}</button>
-        <button onClick={()=>setPanels(v=>!v)} title={panels?'Hide panels':'Show panels'}>{panels?<PanelLeftClose size={16}/>:<PanelLeftOpen size={16}/>}<span>{panels?'Hide panels':'Show panels'}</span></button>
-      </div>
       <div className="tl-map-account">
-        <button className="tl-glass tl-official" onClick={()=>setOfficialOpen(v=>!v)}>Officials <ChevronDown size={14}/></button>
-        <Link className="tl-gold-button" to={isCitizen?'/citizen/dashboard':'/citizen/login'}><UserRound size={16}/><span>{isCitizen?'Citizen dashboard':'Citizen login'}</span><ArrowUpRight size={15}/></Link>
-        <AnimatePresence>{officialOpen&&<motion.div className="tl-glass tl-official-menu" {...buttonMotion}>
-          <Link to="/auth/registrar">Registrar portal <ArrowRight size={14}/></Link><Link to="/auth/auditor">Auditor portal <ArrowRight size={14}/></Link><Link to="/auth/bank">Bank portal <ArrowRight size={14}/></Link>
-        </motion.div>}</AnimatePresence>
+        <Link className="tl-glass tl-map-citizen" to={isCitizen?'/citizen/dashboard':'/citizen/login'}>
+          <UserRound size={16} aria-hidden="true"/>
+          {isCitizen?'Citizen dashboard':'Citizen Login'}
+        </Link>
       </div>
     </motion.header>
     <AnimatePresence>{panels&&<motion.div className="tl-left-stack" {...buttonMotion}>
@@ -102,8 +104,24 @@ export function ExplorerPage(){
       {verification?.ulpin===selected.ulpin&&<div className="tl-verification-result" role="status">{verification.error||<><strong>{verification.status?.replaceAll('_',' ')||'Unavailable'}</strong><small>MST: {verification.mst?.replaceAll('_',' ')||'Unavailable'}</small><small>{verification.id}</small></>}</div>}
       <Link className="tl-gold-button tl-full-button" to={'/citizen/properties/'+encodeURIComponent(selected.ulpin)}>Authorized record access <ArrowRight size={16}/></Link>
     </motion.aside>}</AnimatePresence>
-    {layersOpen&&<motion.div className="tl-glass tl-layer-menu" {...buttonMotion}><strong>Map layers</strong>{[['3D buildings',buildings,setBuildings],['Parcel boundaries',showParcels,setShowParcels],['Satellite imagery',satellite,setSatellite]].map(([label,value,set])=><label key={label}>{label}<input type="checkbox" checked={value} onChange={e=>set(e.target.checked)}/></label>)}</motion.div>}
-    <div className="tl-map-tools tl-glass" aria-label="Map controls">{controls.map(c=><button key={c.label} aria-label={c.label} title={c.label} disabled={!map&& !['Map layers'].includes(c.label)} className={c.active?'selected':''} onClick={c.action}>{c.icon?<c.icon size={19}/>:c.text}</button>)}</div>
+    <div className="tl-map-control-stack">
+      <div className="tl-top-tools tl-glass">
+        <button className="tl-top-active" aria-label="Explore" title="Explore" onClick={()=>{setPanels(true);setFiltersOpen(true)}}><MapIcon size={16} aria-hidden="true"/></button>
+        <button onClick={()=>setPanels(v=>!v)} aria-label={panels?'Hide panels':'Show panels'} title={panels?'Hide panels':'Show panels'}>{panels?<PanelLeftClose size={16} aria-hidden="true"/>:<PanelLeftOpen size={16} aria-hidden="true"/>}</button>
+      </div>
+      <AnimatePresence initial={false}>
+        {controlsOpen&&<motion.div className="tl-map-control-slide" initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} transition={{duration:.22}}>
+          <div id="map-control-options" className="tl-map-tools tl-glass" role="group" aria-label="Map controls">
+            {controls.map(c=><button key={c.label} aria-label={c.label} title={c.label} disabled={!map&&c.label!=='Map layers'} className={c.active?'selected':''} onClick={c.action}>{c.icon?<c.icon size={19}/>:c.text}</button>)}
+          </div>
+        </motion.div>}
+      </AnimatePresence>
+      <button type="button" className="tl-glass tl-map-more" aria-label="Map controls menu" aria-expanded={controlsOpen} aria-controls={controlsOpen?'map-control-options':undefined} onClick={()=>{
+        setControlsOpen(!controlsOpen);
+        if(controlsOpen)setLayersOpen(false);
+      }}><Ellipsis size={21} aria-hidden="true"/></button>
+      {layersOpen&&<motion.div className="tl-glass tl-layer-menu" {...buttonMotion}><strong>Map layers</strong>{[['3D buildings',buildings,setBuildings],['Parcel boundaries',showParcels,setShowParcels],['Satellite imagery',satellite,setSatellite]].map(([label,value,set])=><label key={label}>{label}<input type="checkbox" checked={value} onChange={e=>set(e.target.checked)}/></label>)}</motion.div>}
+    </div>
     {panels&&<div className="tl-map-bottom tl-glass"><span><i className="tl-legend-dot gold"/> Verified</span><span><i className="tl-legend-dot amber"/> Review</span><span><i className="tl-legend-dot rose"/> Restricted</span><span className="tl-bottom-count">{loading?'Loading':parcels.length+' registry parcels'} · Demo records</span></div>}
     <div className="tl-attribution">© OpenStreetMap · OpenFreeMap {satellite?'· Esri':''}</div>
     {(mapStatus==='limited'||notice)&&<div className="tl-map-message tl-glass" role="status">{notice||'Basemap unavailable. Parcel boundaries are shown where available.'}<button onClick={()=>{setNotice('');setMapRetry(v=>v+1)}}>{notice?'Dismiss':'Retry'}</button></div>}

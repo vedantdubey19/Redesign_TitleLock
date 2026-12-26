@@ -5,6 +5,7 @@ import { AuthProvider } from "./context/AuthContext.jsx";
 import App from "./App.jsx";
 import "./index.css";
 import "./titlelock.css";
+import "./glass.css";
 
 const rootElement = document.getElementById("root");
 if (rootElement) {
