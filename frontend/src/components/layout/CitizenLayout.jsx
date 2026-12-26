@@ -25,7 +25,7 @@ export function CitizenLayout({ children }) {
   };
 
   const navItems = [
-    { to: "/citizen/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/", label: "Dashboard", icon: LayoutDashboard },
     { to: "/citizen/properties", label: "My Properties", icon: Home },
     { to: "/citizen/account", label: "Identity & Account", icon: UserCheck },
   ];
@@ -45,7 +45,7 @@ export function CitizenLayout({ children }) {
         <div className="mx-auto max-w-7xl flex items-center justify-between">
           {/* Brand Logo & Portal Tag */}
           <div className="flex items-center gap-3">
-            <Link to="/citizen/dashboard" className="flex items-center gap-2.5">
+            <Link to="/" className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-cyan-glow-sm">
                 <ShieldCheck className="h-5 w-5" />
               </div>

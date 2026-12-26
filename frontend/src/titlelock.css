@@ -274,3 +274,39 @@
   .tl-registrar-login .tl-demo-info { margin-block: 12px; }
   .tl-registrar-login .tl-auth-field { padding-block: 10px; }
 }
+
+.tl-map-light .tl-map-backdrop {
+  background: radial-gradient(circle at 54% 46%, #f4f7fb 0%, #dce7f1 55%, #c5d6e6 100%);
+}
+.tl-user-marker {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.tl-user-marker::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  background: rgba(37, 99, 235, 0.22);
+  animation: tl-loc-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.tl-user-marker-dot {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+}
+@keyframes tl-loc-pulse {
+  0% { transform: scale(0.45); opacity: 0.9; }
+  75%, 100% { transform: scale(1.65); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-user-marker::before { animation: none; transform: scale(1); opacity: 0.22; }
+}

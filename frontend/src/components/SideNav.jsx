@@ -38,7 +38,7 @@ export function SideNav({ portal = "public" }) {
   const citizenLinks = [
     {
       name: "Dashboard",
-      to: "/citizen/dashboard",
+      to: "/",
       icon: LayoutDashboard,
     },
     {

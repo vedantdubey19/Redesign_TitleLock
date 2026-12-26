@@ -24,7 +24,6 @@ import { RegistrarAuth } from "./views/auth/registrar-login/RegistrarAuth.jsx";
 import { AuditorAuth } from "./views/auth/AuditorAuth.jsx";
 import { BankAuth } from "./views/auth/BankAuth.jsx";
 // Citizen Portal Pages
-import { CitizenDashboard } from "./views/citizen/Dashboard.jsx";
 import { MyProperty } from "./views/citizen/MyProperty.jsx";
 import { PropertyDetail } from "./views/citizen/PropertyDetail.jsx";
 import { AssociatedProperties } from "./views/citizen/AssociatedProperties.jsx";
@@ -106,7 +105,7 @@ export default function App() {
           path="/citizen"
           element={
             <ProtectedRoute portal="citizen">
-              <Navigate to="/citizen/dashboard" replace />
+              <Navigate to="/" replace />
             </ProtectedRoute>
           }
         />
@@ -114,9 +113,7 @@ export default function App() {
           path="/citizen/dashboard"
           element={
             <ProtectedRoute portal="citizen">
-              <CitizenShell>
-                <CitizenDashboard />
-              </CitizenShell>
+              <Navigate to="/" replace />
             </ProtectedRoute>
           }
         />

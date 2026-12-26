@@ -131,7 +131,7 @@ export function LeftSidebar({
 
             <div className="flex items-center gap-1.5 pt-1 border-t border-white/10">
               <Link
-                to={isRegistrar ? "/registrar/dashboard" : "/citizen/dashboard"}
+                to={isRegistrar ? "/registrar/dashboard" : "/"}
                 className={`flex-1 rounded-lg py-1 px-2 text-[11px] font-bold text-center transition-all ${
                   isRegistrar
                     ? "bg-amber-500 text-navy-950 hover:bg-amber-400"

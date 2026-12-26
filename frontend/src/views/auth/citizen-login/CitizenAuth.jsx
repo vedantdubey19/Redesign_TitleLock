@@ -33,7 +33,7 @@ export function CitizenAuth(){
     setError('');
   }
   const requested=location.state?.from?.pathname;
-  const destination=requested?.startsWith('/citizen/')&&!requested.includes('/login')?requested:'/citizen/dashboard';
+  const destination=requested?.startsWith('/citizen/')&&!requested.includes('/login')&&requested!=='/citizen/dashboard'?requested:'/';
   useEffect(()=>{if(user&&isCitizen)nav(destination,{replace:true})},[user,isCitizen,destination,nav]);
   async function requestCode(){
     setBusy(true);

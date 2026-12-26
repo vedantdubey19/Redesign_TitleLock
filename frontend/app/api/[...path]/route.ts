@@ -1,26 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { handleDemoApi } from '../_demoRegistry';
+
 const backend = process.env.TITLELOCK_API_URL || 'http://127.0.0.1:5000';
 type Context = { params: Promise<{ path: string[] }> };
+
 async function forward(request: NextRequest, context: Context) {
-  const {path} = await context.params;
+  const { path } = await context.params;
   const target = backend + '/api/' + path.map(encodeURIComponent).join('/') + request.nextUrl.search;
   const headers = new Headers(request.headers);
-  headers.delete('host'); headers.delete('connection'); headers.delete('content-length');
+  headers.delete('host');
+  headers.delete('connection');
+  headers.delete('content-length');
+  const bodyBuffer =
+    request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.arrayBuffer();
+
   try {
-    const response = await fetch(target,{
-      method:request.method,headers,cache:'no-store',
-      ...(request.method==='GET'||request.method==='HEAD'?{}:{body:await request.arrayBuffer()})
+    const response = await fetch(target, {
+      method: request.method,
+      headers,
+      cache: 'no-store',
+      ...(bodyBuffer ? { body: bodyBuffer } : {}),
     });
-    const responseHeaders=new Headers(response.headers);
-    responseHeaders.delete('content-encoding'); responseHeaders.delete('content-length');
-    responseHeaders.set('cache-control','no-store');
-    return new Response(response.body,{status:response.status,headers:responseHeaders});
-  }catch{
-    return NextResponse.json({error:'Registry backend unavailable. Start the Flask API and retry.'},{status:503});
+    const responseHeaders = new Headers(response.headers);
+    responseHeaders.delete('content-encoding');
+    responseHeaders.delete('content-length');
+    responseHeaders.set('cache-control', 'no-store');
+    return new Response(response.body, { status: response.status, headers: responseHeaders });
+  } catch {
+    const demoReq = new NextRequest(request.url, {
+      method: request.method,
+      headers: request.headers,
+      ...(bodyBuffer ? { body: bodyBuffer } : {}),
+    });
+    return handleDemoApi(demoReq, path);
   }
 }
-export const GET=forward;
-export const POST=forward;
-export const PUT=forward;
-export const PATCH=forward;
-export const DELETE=forward;
+
+export const GET = forward;
+export const POST = forward;
+export const PUT = forward;
+export const PATCH = forward;
+export const DELETE = forward;

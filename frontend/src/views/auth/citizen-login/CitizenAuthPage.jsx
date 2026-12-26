@@ -39,7 +39,8 @@ export function CitizenAuthPage() {
   });
   const [signupError, setSignupError] = useState("");
 
-  const destination = location.state?.from?.pathname || "/citizen/dashboard";
+  const requestedPath = location.state?.from?.pathname;
+  const destination = requestedPath && requestedPath !== "/citizen/dashboard" ? requestedPath : "/";
 
   // Redirect if already logged in as citizen
   React.useEffect(() => {

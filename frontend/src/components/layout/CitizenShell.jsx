@@ -1,98 +1,106 @@
-import React,{useState,useEffect,useRef} from 'react';
-import {Link,NavLink,useLocation,useNavigate} from 'react-router-dom';
-import {motion} from 'framer-motion';
-import {useAuth} from '../../context/AuthContext.jsx';
-import {Home,FileText,ArrowRightLeft,Map,Users,ShoppingBag,KeyRound,AlertTriangle,Bell,UserRound,LogOut,LayoutGrid,ShieldCheck,ChevronDown,Search,Settings} from 'lucide-react';
-import {Brand} from '../redesign/Brand.jsx';
-export function CitizenShell({children}){
-  const {user,logout,isDeceased}=useAuth(),location=useLocation(),navigate=useNavigate();
-  const [openPanel,setOpenPanel]=useState(null),[search,setSearch]=useState('');
-  const servicesRef=useRef(null),profileRef=useRef(null);
-  const servicesTrigger=useRef(null),profileTrigger=useRef(null);
-  const signoutDialog=useRef(null);
-  const [signingOut,setSigningOut]=useState(false);
-  const menu=openPanel==='profile',more=openPanel==='services';
-  useEffect(()=>{setOpenPanel(null)},[location.key]);
-  useEffect(()=>{
-    if(!openPanel)return;
-    const panel=openPanel==='services'?servicesRef:profileRef;
-    const trigger=openPanel==='services'?servicesTrigger:profileTrigger;
-    function dismissOutside(event){
-      if(!signoutDialog.current?.open&&!panel.current?.contains(event.target))setOpenPanel(null);
-    }
-    function dismissWithEscape(event){
-      if(event.key!=='Escape'||signoutDialog.current?.open)return;
-      setOpenPanel(null);
-      trigger.current?.focus();
-    }
-    document.addEventListener('pointerdown',dismissOutside);
-    document.addEventListener('keydown',dismissWithEscape);
-    return ()=>{
-      document.removeEventListener('pointerdown',dismissOutside);
-      document.removeEventListener('keydown',dismissWithEscape);
-    };
-  },[openPanel]);
-  const name=user?.name||user?.username||'Citizen';
-  const initials=name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase();
-  const primary=[['/citizen/dashboard','Dashboard',Home],['/citizen/my-properties','My Properties',FileText],['/citizen/transfers','Transactions',ArrowRightLeft],['/explore','Parcel Explorer',Map]];
-  const additional=[['/citizen/associated-properties','Associated properties',Users],['/citizen/purchases','Purchases & deeds',ShoppingBag],['/citizen/sell-keys','Sell tokens',KeyRound],['/citizen/succession','Succession & heirs',FileText],['/citizen/key-recovery','Key recovery',AlertTriangle],['/citizen/notifications','Notifications',Bell],['/citizen/account','Profile & identity',UserRound]];
-  async function signout(){
-    setSigningOut(true);
-    try {
-      await logout();
-    } finally {
-      signoutDialog.current?.close();
-      navigate('/citizen/login',{replace:true});
-    }
+import React, { useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import { useAuth } from "../../context/AuthContext.jsx";
+import { Home, FileText, ArrowRightLeft, Bell, Search } from "lucide-react";
+import { Brand } from "../redesign/Brand.jsx";
+
+export function CitizenShell({ children }) {
+  const { user, isDeceased } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [search, setSearch] = useState("");
+
+  const name = user?.name || user?.username || "Citizen";
+  const initials = name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const primary = [
+    ["/", "Dashboard", Home],
+    ["/citizen/my-properties", "My Properties", FileText],
+    ["/citizen/transfers", "Transactions", ArrowRightLeft],
+  ];
+
+  function item([to, label, Icon]) {
+    return (
+      <NavLink
+        key={to}
+        to={to}
+        end={to === "/"}
+        title={label}
+        aria-label={label}
+        className={({ isActive }) => "tl-citizen-link " + (isActive ? "active" : "")}
+      >
+        <Icon size={19} aria-hidden="true" />
+        <span>{label}</span>
+      </NavLink>
+    );
   }
-  function item([to,label,Icon]){return <NavLink key={to} to={to} title={label} aria-label={label} onClick={()=>setOpenPanel(null)} className={({isActive})=>'tl-citizen-link '+(isActive?'active':'')}><Icon size={19} aria-hidden="true"/><span>{label}</span></NavLink>}
-  return <div className="tl-citizen">
-    <div className="tl-citizen-main">
-      <header className="tl-citizen-header tl-workspace-header">
-        <Link to="/citizen/dashboard" className="tl-workspace-brand" aria-label="TitleLock citizen dashboard"><Brand subtitle="CITIZEN PORTAL"/></Link>
-        <nav className="tl-workspace-nav" aria-label="Citizen navigation">
-          {primary.map(item)}
-          <div ref={servicesRef} className="tl-workspace-services">
-            <button ref={servicesTrigger} type="button" className="tl-citizen-link" title="Additional services" aria-label="Additional services" aria-expanded={more} aria-controls={more?'citizen-services':undefined} onClick={()=>setOpenPanel(current=>current==='services'?null:'services')}>
-              <LayoutGrid size={19} aria-hidden="true"/>
-            </button>
-            {more&&<div id="citizen-services" className="tl-account-menu tl-services-menu">
-              {additional.map(item)}
-            </div>}
+
+  return (
+    <div className="tl-citizen">
+      <div className="tl-citizen-main">
+        <header className="tl-citizen-header tl-workspace-header">
+          <Link to="/" className="tl-workspace-brand" aria-label="TitleLock map dashboard">
+            <Brand subtitle="CITIZEN PORTAL" />
+          </Link>
+          <nav className="tl-workspace-nav" aria-label="Citizen navigation">
+            {primary.map(item)}
+          </nav>
+          <form
+            className="tl-citizen-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (search.trim()) navigate("/?ulpin=" + encodeURIComponent(search.trim()));
+            }}
+          >
+            <Search size={17} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search ULPIN"
+              placeholder="Search parcel ID (ULPIN)…"
+            />
+          </form>
+          <div className="tl-citizen-top-actions">
+            <Link to="/citizen/notifications" title="Notifications" aria-label="Notifications">
+              <Bell size={19} />
+            </Link>
+            <Link
+              to="/citizen/account"
+              className="tl-user-trigger"
+              title="Profile & Identity"
+              aria-label="Open profile page"
+            >
+              <span className="tl-avatar">{initials}</span>
+            </Link>
           </div>
-        </nav>
-        <form className="tl-citizen-search" onSubmit={e=>{e.preventDefault();if(search.trim())navigate('/explore?ulpin='+encodeURIComponent(search.trim()))}}><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search ULPIN" placeholder="Search parcel ID (ULPIN)…"/></form>
-        <div className="tl-citizen-top-actions"><Link to="/citizen/notifications" title="Notifications" aria-label="Notifications"><Bell size={19}/></Link>
-          <div ref={profileRef} className="tl-workspace-profile">
-            <button ref={profileTrigger} className="tl-user-trigger" type="button" title="Profile menu" aria-label="Profile menu" aria-expanded={menu} aria-controls={menu?'citizen-profile':undefined} onClick={()=>setOpenPanel(current=>current==='profile'?null:'profile')}>
-              <span className="tl-avatar">{initials}</span><ChevronDown size={16} aria-hidden="true"/>
-            </button>
-            {menu&&<motion.div id="citizen-profile" className="tl-account-menu" initial={{opacity:0,y:-6,scale:.98}} animate={{opacity:1,y:0,scale:1}} transition={{type:"spring",stiffness:430,damping:34}}>
-              <div className="tl-account-identity"><strong>{name}</strong><small>{user?.email||user?.username}</small></div>
-              <Link to="/citizen/account" onClick={()=>setOpenPanel(null)}><UserRound/><span><strong>Profile & Identity</strong><small>Account and credential details</small></span></Link>
-              <Link to="/citizen/key-recovery" onClick={()=>setOpenPanel(null)}><Settings/><span><strong>Account & key recovery</strong><small>Credential recovery</small></span></Link>
-              <Link to="/citizen/my-properties" onClick={()=>setOpenPanel(null)}><ShieldCheck/><span><strong>Title protection</strong><small>Registered property status</small></span></Link>
-              <button type="button" onClick={()=>signoutDialog.current?.showModal()} className="tl-logout"><LogOut/><span>Log out</span></button>
-            </motion.div>}
-          </div>
-        </div>
-      </header>
-      <dialog ref={signoutDialog} className="tl-signout-dialog" aria-labelledby="signout-title" aria-describedby="signout-description"
-        onCancel={event=>{if(signingOut)event.preventDefault()}}>
-        <h2 id="signout-title">Sign out of TitleLock?</h2>
-        <p id="signout-description">You’ll need to sign in again to access your citizen workspace.</p>
-        <div className="tl-signout-actions">
-          <button type="button" autoFocus disabled={signingOut} onClick={()=>signoutDialog.current?.close()}>Cancel</button>
-          <button type="button" className="tl-signout-confirm" disabled={signingOut} onClick={signout}>
-            {signingOut?'Signing out…':'Sign out'}
-          </button>
-        </div>
-      </dialog>
-      <main className="tl-citizen-content" id="workspace">
-        {isDeceased&&<div className="tl-citizen-warning">Deceased account — transfers locked. <Link to="/citizen/succession">View succession case</Link></div>}
-        <motion.div key={location.pathname} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.25}}>{children}</motion.div>
-      </main>
-      <footer className="tl-citizen-footer"><span>© TitleLock · Land records assistance</span><Link to="/">Public map</Link></footer>
+        </header>
+        <main className="tl-citizen-content" id="workspace">
+          {isDeceased && (
+            <div className="tl-citizen-warning">
+              Deceased account — transfers locked.{" "}
+              <Link to="/citizen/succession">View succession case</Link>
+            </div>
+          )}
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+          >
+            {children}
+          </motion.div>
+        </main>
+        <footer className="tl-citizen-footer">
+          <span>© TitleLock · Land records assistance</span>
+          <Link to="/">Public map</Link>
+        </footer>
+      </div>
     </div>
-  </div>
+  );
 }

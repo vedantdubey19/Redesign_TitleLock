@@ -61,7 +61,7 @@ export function TopBarAuth() {
 
           {/* Portal Dashboard Link Button */}
           <Link
-            to={isRegistrar ? "/registrar/dashboard" : "/citizen/dashboard"}
+            to={isRegistrar ? "/registrar/dashboard" : "/"}
             className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition-all ${
               isRegistrar
                 ? "bg-gradient-to-r from-amber-500 to-amber-600 text-navy-950 hover:from-amber-400 hover:to-amber-500 shadow-sm"

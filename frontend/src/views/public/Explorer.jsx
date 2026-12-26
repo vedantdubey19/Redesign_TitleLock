@@ -21,6 +21,7 @@ export function ExplorerPage(){
   const [controlsOpen,setControlsOpen]=useState(false);
   const [verification,setVerification]=useState(null),[verifyBusy,setVerifyBusy]=useState(false);
   const [selected,setSelected]=useState(null),[map,setMap]=useState(null),[mapStatus,setMapStatus]=useState('loading'),[reset,setReset]=useState(0),[notice,setNotice]=useState('');
+  const [userLocation,setUserLocation]=useState(null);
   const maxArea=Math.max(100,...parcels.map(p=>Number(p.area_sqm)||0));
   const types=useMemo(()=>[...new Set(parcels.map(p=>p.land_use).filter(Boolean))].sort(),[parcels]);
   const filtered=useMemo(()=>parcels.filter(p=>[p.ulpin,p.survey_number,p.locality,p.district,p.state,p.registration_office].join(' ').toLowerCase().includes(query.toLowerCase().trim())&&(status==='All'||statusGroup(p)===status)&&(landUse==='All'||p.land_use===landUse)&&(area===null||Number(p.area_sqm||0)<=area)),[parcels,query,status,landUse,area]);
@@ -46,19 +47,37 @@ export function ExplorerPage(){
     catch(e){setVerification({ulpin:id,error:e.message||'Verification unavailable'});}
     finally{setVerifyBusy(false);}
   }
-  const locate=()=>{if(!navigator.geolocation){setNotice('Location is not available on this device.');return;}navigator.geolocation.getCurrentPosition(p=>{map?.flyTo({center:[p.coords.longitude,p.coords.latitude],zoom:14});setNotice('Map centered on your location.');},()=>setNotice('Location permission was unavailable.'));};
+  useEffect(()=>{if(!notice)return;const id=setTimeout(()=>setNotice(''),5500);return()=>clearTimeout(id);},[notice]);
+  const locate=()=>{
+    if(!navigator.geolocation){setNotice('Location is not available on this device.');return;}
+    setNotice('Locating your device…');
+    navigator.geolocation.getCurrentPosition(p=>{
+      const coords={lng:p.coords.longitude,lat:p.coords.latitude,accuracy:p.coords.accuracy};
+      setUserLocation(coords);
+      map?.flyTo({
+        center:[coords.lng,coords.lat],
+        zoom:15.2,
+        pitch:is3d?48:0,
+        bearing:-14,
+        curve:1.15,
+        duration:window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:1600,
+        essential:true
+      });
+      setNotice('Map centered on your location.');
+    },()=>setNotice('Location permission was unavailable.'));
+  };
   const controls=[{icon:Layers,label:'Map layers',action:()=>setLayersOpen(v=>!v),active:layersOpen},{icon:LocateFixed,label:'My location',action:locate},{icon:RotateCcw,label:'Reset view',action:()=>setReset(v=>v+1)},{icon:Compass,label:'Reset north',action:()=>map?.easeTo({bearing:0,duration:400})},{label:is3d?'Switch to 2D':'Switch to 3D',text:is3d?'2D':'3D',action:()=>set3d(v=>!v)},{icon:Plus,label:'Zoom in',action:()=>map?.zoomIn()},{icon:Minus,label:'Zoom out',action:()=>map?.zoomOut()}];
   function clearFilters(){setQuery('');setStatus('All');setLandUse('All');setArea(null);}
   return <main className="tl-explorer tl-map-light">
     <div className="tl-map-backdrop"/>
-    <RegistryMap parcels={filtered} selected={selected} onSelect={select} onReady={setMap} onStatus={setMapStatus} view3d={is3d} satellite={satellite} buildings={buildings} showParcels={showParcels} resetSignal={reset} retrySignal={mapRetry}/>
+    <RegistryMap parcels={filtered} selected={selected} onSelect={select} onReady={setMap} onStatus={setMapStatus} view3d={is3d} satellite={satellite} buildings={buildings} showParcels={showParcels} resetSignal={reset} retrySignal={mapRetry} skipIntro={Boolean(target)} userLocation={userLocation} onLocationFound={loc=>{setUserLocation(loc);setNotice('Zoomed to your current location.');}} onLocationUnavailable={()=>setNotice('Device location unavailable — showing Greater Noida registry parcels.')}/>
     {mapStatus==='unavailable'&&<div className="tl-map-unavailable"><span>Interactive map unavailable on this device.</span><small>Search registry records using the explorer.</small></div>}
     <div className="tl-map-vignette"/>
     <motion.header className="tl-map-top" initial={{opacity:0,y:-10}} animate={{opacity:1,y:0}}>
       <div className="tl-map-account">
-        <Link className="tl-glass tl-map-citizen" to={isCitizen?'/citizen/dashboard':'/citizen/login'}>
+        <Link className="tl-glass tl-map-citizen" to={isCitizen?'/citizen/my-properties':'/citizen/login'}>
           <UserRound size={16} aria-hidden="true"/>
-          {isCitizen?'Citizen dashboard':'Citizen Login'}
+          {isCitizen?'My Properties':'Citizen Login'}
         </Link>
       </div>
     </motion.header>
@@ -72,7 +91,6 @@ export function ExplorerPage(){
           <Link to="/" className="tl-nav-active"><Home size={18}/>Dashboard</Link>
           <Link to="/citizen/my-properties"><FileText size={18}/>My Properties<ChevronRight size={13}/></Link>
           <Link to="/citizen/transfers"><ArrowRightLeft size={18}/>Transactions<ChevronRight size={13}/></Link>
-          <Link to="/explore"><MapIcon size={18}/>Parcel Explorer</Link>
         </motion.nav>}</AnimatePresence>}
       </section>
       <section className="tl-glass tl-explore-card">

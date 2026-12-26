@@ -65,11 +65,11 @@ export function UnauthorizedPage() {
           <div className="flex flex-col gap-2 pt-2">
             {isCitizen && (
               <Link
-                to="/citizen/dashboard"
+                to="/"
                 className="inline-flex items-center justify-center gap-2 rounded-md bg-[#0B3A67] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1769AA] shadow-sm"
               >
                 <Home className="h-4 w-4" />
-                <span>Return to Citizen Dashboard</span>
+                <span>Return to Dashboard</span>
               </Link>
             )}
 

@@ -14,7 +14,7 @@ export function AccessDenied() {
   if (isRegistrar) homePath = "/registrar/dashboard";
   else if (isAuditor) homePath = "/auditor/dashboard";
   else if (isBank) homePath = "/bank/dashboard";
-  else if (isCitizen) homePath = "/citizen/dashboard";
+  else if (isCitizen) homePath = "/";
 
   return (
     <div className="tl-public-guide min-h-screen bg-[#F7F9FC] flex flex-col items-center justify-center p-6 text-[#1D2939]">
