@@ -1,17 +1,10 @@
-// Keep browser requests same-origin. In development Vite proxies /api to
-// Flask; in production Flask serves /api itself. This avoids a CORS failure
-// when the dev server is opened at 127.0.0.1:5173 instead of localhost:5173.
+// Same-origin requests use the HttpOnly session cookie.
 export const API_BASE = "/api";
 
-export function authHeaders(token) {
-  return token ? { Authorization: "Bearer " + token } : {};
+export function authHeaders() {
+  return {};
 }
 
-// Set by useAuth so any 401 can clear the stale session exactly once, rather
-// than every caller having to handle it. Backend sessions live in memory, so
-// a server restart invalidates a token the browser still has in
-// localStorage — previously the UI kept showing you as a logged-in Registrar
-// while every write failed.
 let onUnauthorized = null;
 export function setUnauthorizedHandler(fn) {
   onUnauthorized = fn;
@@ -20,12 +13,16 @@ export function setUnauthorizedHandler(fn) {
 async function request(path, options, token) {
   let res;
   try {
-    res = await fetch(API_BASE + path, options);
+    res = await fetch(API_BASE + path, {
+      ...options,
+      credentials: "same-origin",
+      headers: { ...options.headers, "X-TitleLock-Request": "1" },
+    });
   } catch {
     // fetch() rejects only on network-level failure, which here almost always
     // means the backend isn't running. Say so, instead of "Failed to fetch".
     throw new Error(
-      "Cannot reach the backend. Is it running? Start it with: cd backend && python app.py"
+      "Cannot reach TitleLock. Please try again."
     );
   }
 
@@ -39,7 +36,7 @@ async function request(path, options, token) {
   }
 
   if (!res.ok) {
-    if (res.status === 401 && token && onUnauthorized) onUnauthorized();
+    if (res.status === 401 && !path.startsWith("/auth/") && onUnauthorized) onUnauthorized();
     const err = new Error(data?.error || `Request failed (HTTP ${res.status})`);
     err.status = res.status;
     // Carry structured payload through to the UI — the overlap refusal, for

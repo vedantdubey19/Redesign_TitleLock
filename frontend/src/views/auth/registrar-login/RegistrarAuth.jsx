@@ -15,7 +15,7 @@ export function RegistrarAuth() {
   const navigate = useNavigate();
   const location = useLocation();
   const [badge, setBadge] = useState('');
-  const [demoCode, setDemoCode] = useState('');
+  const [challengeId, setChallengeId] = useState('');
   const [code, setCode] = useState('');
   const form = useRef(null);
   const [error, setError] = useState('');
@@ -35,7 +35,7 @@ export function RegistrarAuth() {
   }, [code]);
 
   function resetOtp() {
-    setDemoCode('');
+    setChallengeId('');
     setCode('');
     setError('');
   }
@@ -46,7 +46,7 @@ export function RegistrarAuth() {
     try {
       const challenge = await apiPost('/auth/registrar/otp/request', { badge });
       setCode('');
-      setDemoCode(challenge.demo_code);
+      setChallengeId(challenge.challenge_id);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -57,14 +57,14 @@ export function RegistrarAuth() {
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    if (!demoCode) {
+    if (!challengeId) {
       await requestCode();
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const result = await loginRegistrarOtp(badge, code);
+      const result = await loginRegistrarOtp(badge, code, challengeId);
       if (!result.ok) setError(result.error || 'Unable to sign in.');
     } finally {
       setBusy(false);
@@ -89,9 +89,9 @@ export function RegistrarAuth() {
         >
           <h1 id="registrar-login-title">Registrar sign in</h1>
           <p className="tl-login-subtitle">Enter your assigned badge to request an OTP for its registered phone number.</p>
-          {!demoCode&&<div className="tl-demo-info">
+          {!challengeId&&<div className="tl-demo-info">
             <BadgeCheck size={18} aria-hidden="true"/>
-            <span>Test registry. OTP appears here for provisioned test accounts.</span>
+            <span>Use an enrolled test badge and check the local OTP inbox.</span>
           </div>}
           <form ref={form} className="tl-auth-form" onSubmit={submit} aria-busy={busy}>
             <label htmlFor="registrar-badge">Registrar badge</label>
@@ -99,22 +99,22 @@ export function RegistrarAuth() {
               <input id="registrar-badge" name="badge" autoComplete="username"
                 autoCapitalize="characters" spellCheck={false} placeholder={DEMO_BADGE}
                 value={badge} onChange={event => { setBadge(event.target.value); resetOtp(); }}
-                maxLength={100} disabled={busy} required/>
+                maxLength={40} disabled={busy} required/>
             </div>
-            {demoCode&&<div className="tl-registrar-otp">
+            {challengeId&&<div className="tl-registrar-otp">
               <label htmlFor="registrar-otp">One-time password</label>
               <OtpField id="registrar-otp" value={code} onChange={setCode} disabled={busy}/>
               <div className="tl-signup-otp-actions">
-                <p role="status">Test OTP <strong>{demoCode}</strong> · Valid for 5 minutes</p>
+                <p role="status">Check the local OTP inbox. Codes expire in 5 minutes.</p>
                 <button type="button" disabled={busy} onClick={requestCode}>Get a new OTP</button>
               </div>
             </div>}
             {error && <p role="alert" className="tl-auth-error"><AlertCircle size={17} aria-hidden="true"/>{error}</p>}
-            <button className="tl-gold-button tl-login-submit" disabled={busy || Boolean(demoCode&&!/^[0-9]{6}$/.test(code))} type="submit">
-              {busy ? 'Please wait…' : demoCode ? 'Sign in' : 'Get OTP'} <ArrowRight size={18} aria-hidden="true"/>
+            <button className="tl-gold-button tl-login-submit" disabled={busy || Boolean(challengeId&&!/^[0-9]{6}$/.test(code))} type="submit">
+              {busy ? 'Please wait…' : challengeId ? 'Sign in' : 'Get OTP'} <ArrowRight size={18} aria-hidden="true"/>
             </button>
           </form>
-          {!demoCode&&<div className="tl-auth-demo">
+          {!challengeId&&<div className="tl-auth-demo">
             <button type="button" className="tl-demo-toggle" disabled={busy} onClick={() => { setBadge(DEMO_BADGE); resetOtp(); }}>
               Use test badge <span>{DEMO_BADGE}</span>
             </button>

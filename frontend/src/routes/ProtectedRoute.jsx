@@ -50,7 +50,7 @@ export function ProtectedRoute({ portal = "citizen", allowedRoles, children }) {
 
   // 3. Portal / Role Authorization
   if (portal === "citizen") {
-    const isCitizen = userRoles.some((r) => ["OWNER", "BUYER", "NOMINEE"].includes(r));
+    const isCitizen = userRoles.some((r) => ["CITIZEN", "OWNER", "BUYER", "NOMINEE"].includes(r));
     if (!isCitizen) {
       return (
         <Navigate

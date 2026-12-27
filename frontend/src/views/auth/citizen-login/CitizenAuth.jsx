@@ -1,25 +1,20 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
-import {AnimatePresence,motion} from 'framer-motion';
-import {ArrowLeft,ArrowRight,ShieldCheck,UserRound,MapPin,Layers3,ChevronDown,AlertCircle} from 'lucide-react';
+import {motion} from 'framer-motion';
+import {ArrowLeft,ArrowRight,ShieldCheck,UserRound,MapPin,Layers3,AlertCircle} from 'lucide-react';
 import {useAuth} from '../../../context/AuthContext.jsx';
 import {Brand} from '../../../components/redesign/Brand.jsx';
 import {IndianPhoneField, publicError} from './IndianPhoneField.jsx';
 import {OtpField} from './OtpField.jsx';
 import {apiPost} from '../../../lib/api.js';
 const entrance={hidden:{opacity:0,y:20},visible:{opacity:1,y:0,transition:{duration:.5,ease:[.22,1,.36,1]}}};
-const DEMO = [
-  {name:'Rajesh Kumar', phone:'2025550101'},
-  {name:'Sunita Kumar', phone:'2025550102'},
-  {name:'Ritu Bansal', phone:'2025550103'},
-];
 export function CitizenAuth(){
   const {loginCitizenOtp,user,isCitizen}=useAuth();
   const nav=useNavigate(),location=useLocation();
-  const [phone,setPhone]=useState(location.state?.demoPhone||'');
+  const [phone,setPhone]=useState(location.state?.registeredPhone||'');
   const [code,setCode]=useState('');
-  const [demoCode,setDemoCode]=useState('');
-  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[showDemo,setShowDemo]=useState(false);
+  const [challengeId,setChallengeId]=useState('');
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
 
   const otpForm = useRef(null);
   useEffect(() => {
@@ -29,7 +24,7 @@ export function CitizenAuth(){
   function changePhone(value){
     setPhone(value);
     setCode('');
-    setDemoCode('');
+    setChallengeId('');
     setError('');
   }
   const requested=location.state?.from?.pathname;
@@ -41,7 +36,7 @@ export function CitizenAuth(){
     try {
       const result = await apiPost('/auth/citizen/otp/request', {phone});
       setCode('');
-      setDemoCode(result.demo_code);
+      setChallengeId(result.challenge_id);
     } catch (failure) {
       setError(publicError(failure.message));
     } finally {
@@ -51,18 +46,18 @@ export function CitizenAuth(){
 
   async function submit(event){
     event.preventDefault();
-    if (!demoCode) return;
+    if (!challengeId) return;
     setBusy(true);
     setError('');
     try {
-      const result = await loginCitizenOtp(phone,code);
+      const result = await loginCitizenOtp(phone,code,challengeId);
       if (result.ok) nav(destination,{replace:true});
       else setError(publicError(result.error));
     } finally {
       setBusy(false);
     }
   }
-  return <main className={'tl-login tl-auth-compact'+(demoCode?' tl-auth-otp-active':'')}>
+  return <main className={'tl-login tl-auth-compact'+(challengeId?' tl-auth-otp-active':'')}>
     <div className="tl-login-art" aria-hidden="true"/><div className="tl-login-shade" aria-hidden="true"/>
     <motion.header className="tl-login-top" initial={{opacity:0,y:-12}} animate={{opacity:1,y:0}}><Link to="/"><Brand subtitle="CITIZEN PORTAL"/></Link><Link className="tl-back-link" to="/"><ArrowLeft size={16}/> Back to explorer</Link></motion.header>
     <div className="tl-login-grid">
@@ -75,29 +70,22 @@ export function CitizenAuth(){
       <motion.section className="tl-login-card" variants={{hidden:{opacity:0,y:26,scale:.98},visible:{opacity:1,y:0,scale:1,transition:{duration:.55,delay:.13,ease:[.22,1,.36,1]}}}} initial="hidden" animate="visible">
         <div className="tl-login-card-mark"><ShieldCheck size={25} strokeWidth={1.65}/></div>
         <h2>Welcome back.</h2><p className="tl-login-subtitle">Sign in to your citizen workspace.</p>
-        {!demoCode&&<div className="tl-demo-info"><InfoIcon/> <span>Use a fictional phone number. Your OTP appears on screen.</span></div>}
+        {!challengeId&&<div className="tl-demo-info"><InfoIcon/> <span>Use a fictional phone number. Check the local OTP inbox after requesting a code.</span></div>}
         <form ref={otpForm} onSubmit={submit} className="tl-auth-form">
           <IndianPhoneField id="citizen-phone" value={phone} onChange={changePhone} disabled={busy}/>
-          {demoCode&&<>
+          {challengeId&&<>
             <label htmlFor="citizen-otp">One-time password</label>
             <OtpField id="citizen-otp" value={code} onChange={setCode} disabled={busy}/>
-            <p className="tl-login-help" role="status">OTP <strong>{demoCode}</strong> · Valid for 5 minutes</p>
+            <p className="tl-login-help" role="status">Check the local OTP inbox. Codes expire in 5 minutes.</p>
           </>}
           {error&&<p className="tl-auth-error" role="alert"><AlertCircle size={17}/>{error}</p>}
           <button className="tl-demo-toggle" type="button" disabled={busy || phone.length !== 10} onClick={requestCode}>
-            {demoCode ? 'Get a new OTP' : 'Get OTP'}
+            {challengeId ? 'Get a new OTP' : 'Get OTP'}
           </button>
-          <button className="tl-gold-button tl-login-submit" disabled={busy || !demoCode || !/^\d{6}$/.test(code)} type="submit">
+          <button className="tl-gold-button tl-login-submit" disabled={busy || !challengeId || !/^\d{6}$/.test(code)} type="submit">
             {busy ? 'Please wait…' : 'Login'} <ArrowRight size={18}/>
           </button>
         </form>
-        {!demoCode&&<div className="tl-auth-demo"><button type="button" disabled={busy} onClick={()=>setShowDemo(v=>!v)} className="tl-demo-toggle" aria-expanded={showDemo}>Choose a test identity <ChevronDown size={16}/></button>
-          <AnimatePresence>{showDemo&&<motion.div className="tl-demo-list" initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}}>
-            {DEMO.map(identity=><button type="button" disabled={busy} key={identity.phone} onClick={()=>{changePhone(identity.phone);setShowDemo(false)}}>
-              <span><strong>{identity.name}</strong><small>{identity.phone}</small></span><ArrowRight size={16}/>
-            </button>)}
-          </motion.div>}</AnimatePresence>
-        </div>}
         <Link className="tl-official-link" to="/citizen/signup"><UserRound size={18}/> New user? <span>Sign up <ArrowRight size={14}/></span></Link>
       </motion.section>
     </div>

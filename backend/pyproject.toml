@@ -1,0 +1,16 @@
+[project]
+name = "titlelock-api"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+    "psycopg[binary,pool]>=3.2,<4",
+    "pydantic-settings>=2.7,<3",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "httpx2>=2.13,<3"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
