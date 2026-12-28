@@ -41,7 +41,7 @@ In a separate terminal from frontend/ run `npm ci --legacy-peer-deps` then `npm 
    Get-ChildItem .otp-inbox/*.txt | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | Get-Content
    ```
 
-2. Enter the six digits within five minutes. Registration creates a CITIZEN with no land rights. Request a fresh login code on the sign-in page. A new file corresponds to the challenge_id returned by the request. Ineligible numbers and badges produce no file. The local inbox is ignored by Git. Old files are pruned on subsequent deliveries.
+2. Enter the six digits within five minutes. Registration creates a CITIZEN with no land rights. Successful signup opens the citizen workspace. After a complete reload, request a login code on the sign-in page. A new file corresponds to the challenge_id returned by the request. Ineligible numbers and badges produce no file. The local inbox is ignored by Git. Old files are pruned on subsequent deliveries.
 3. For the registrar demo, provision this fictional account once in the demo database. Open /registrar/login and use the badge and its local code.
 
    ```sql
@@ -49,4 +49,28 @@ In a separate terminal from frontend/ run `npm ci --legacy-peer-deps` then `npm 
    VALUES ('2025550198', 'demo-registrar', 'Test Registrar', 'REGISTRAR', 'GOV-REG-0182');
    ```
 
-POST requests require the configured Origin and X-TitleLock-Request set to 1. The session cookie is HttpOnly and becomes Secure on HTTPS. Requests through Next.js share the proxy IP rate limit. Configure trusted ingress before deployment. Do not deploy the mock inbox. Property and workflow APIs are still pending and can return 404 after sign-in. Network failures return 503.
+POST requests require the configured Origin and X-TitleLock-Request set to 1. Protected APIs require an Authorization bearer access token backed by an active session. Access tokens expire after ten minutes, and background refresh in active tabs rotates both tokens. Use HTTPS outside local development. Requests through Next.js share the proxy IP rate limit. Configure trusted ingress before deployment. Do not deploy the mock inbox. Property and workflow APIs are still pending and can return 404 after sign-in. Network failures return 503.
+
+## VerifyNow SMS
+
+Apply migrations and set OTP_PROVIDER=verify_now in backend/.env. Copy the Auth Token from the Message Central dashboard's Your Credentials panel into VERIFY_NOW_AUTH_TOKEN.
+Restart FastAPI. Use a real Indian mobile number for citizen signup or login. The
+dashboard balance and trial rules determine delivery. Keep the token out of source
+control. This mode disables registrar OTP. Set OTP_PROVIDER=mock for local testing.
+Outstanding challenges must be requested again after a provider change.
+
+## Supabase demo database
+
+Use a dedicated Supabase project for TitleLock. FastAPI connects over PostgreSQL.
+Disable the Data API in the project's API settings before applying migrations.
+The browser sends authentication requests to FastAPI through Next.js.
+
+From the project's Connect panel, copy the **Session pooler** PostgreSQL URI.
+It supports IPv4 and uses port 5432. Replace the database password placeholder
+with the project's database password. Percent-encode any reserved characters
+in the password. Set the resulting URI as DATABASE_URL in backend/.env and add
+sslmode=require as a query parameter. Keep the URI in the ignored .env file.
+
+From backend/ apply migrations and start the service using the commands above.
+GET /api/ready should return 200 with status ready after the connection opens.
+Then smoke-test OTP separately using VerifyNow.

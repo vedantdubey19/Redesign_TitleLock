@@ -1,10 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from . import service
-from .models import CitizenLogin, CitizenRequest, RegistrarLogin, RegistrarRequest, Verification
-
-COOKIE = "tl_session"
-
+from . import service, sessions
+from .models import CitizenLogin, CitizenRequest, RegistrarLogin, RegistrarRequest, Signup
 
 def protect(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
@@ -34,45 +31,62 @@ def registrar_otp(body: RegistrarRequest, request: Request):
     return issue(request, "registrar", body.badge.upper())
 
 
-def complete(request, response, body, purpose, identifier=None):
+def complete(request, body, purpose, identifier=None):
     config = request.app.state.config
     with request.app.state.pool.connection() as conn:
         user = service.verify(conn, config, body, purpose, identifier)
-        if user and purpose != "signup":
-            token = service.new_session(conn, user, request.cookies.get(COOKIE))
+        if user:
+            tokens = sessions.start(conn, user)
     # Exit the transaction before rejecting so failed attempts are committed.
     if not user:
         raise HTTPException(401, "Invalid or expired code")
-    if purpose != "signup":
-        response.set_cookie(COOKIE, token, max_age=28800, httponly=True,
-                            secure=config.auth_origin.startswith("https://"), samesite="lax")
-    return user
+    return {"user": user, **tokens}
 
 
 @router.post("/signup", status_code=201)
-def signup(body: Verification, request: Request, response: Response):
-    return complete(request, response, body, "signup")
+def signup(body: Signup, request: Request):
+    return complete(request, body, "signup")
 
 
 @router.post("/citizen/otp/verify")
-def citizen_login(body: CitizenLogin, request: Request, response: Response):
-    return complete(request, response, body, "citizen", body.phone)
+def citizen_login(body: CitizenLogin, request: Request):
+    return complete(request, body, "citizen", body.phone)
 
 
 @router.post("/registrar/otp/verify")
-def registrar_login(body: RegistrarLogin, request: Request, response: Response):
-    return complete(request, response, body, "registrar", body.badge.upper())
+def registrar_login(body: RegistrarLogin, request: Request):
+    return complete(request, body, "registrar", body.badge.upper())
+
+
+def authenticate(request: Request):
+    token = sessions.bearer_token(request)
+    if token:
+        with request.app.state.pool.connection() as conn:
+            return sessions.user_for_token(conn, token)
+    return None
+
+
+def current_user(request: Request):
+    user = getattr(request.state, "user", None) or authenticate(request)
+    if user:
+        return user
+    raise HTTPException(401, "Sign in required")
 
 
 @router.get("/me")
-def current_user(request: Request):
-    token = request.cookies.get(COOKIE)
+def me(user=Depends(current_user)):
+    return user
+
+
+@router.post("/refresh")
+def refresh(request: Request):
+    token = sessions.bearer_token(request)
     if token:
         with request.app.state.pool.connection() as conn:
-            user = service.session_user(conn, token)
-            if user:
-                return user
-    raise HTTPException(401, "Sign in required")
+            pair = sessions.rotate(conn, token)
+        if pair:
+            return pair
+    raise HTTPException(401, "Session expired")
 
 
 def require_role(*roles: str):
@@ -84,7 +98,6 @@ def require_role(*roles: str):
 
 
 @router.post("/logout", status_code=204)
-def logout(request: Request, response: Response):
+def logout(request: Request, user=Depends(current_user)):
     with request.app.state.pool.connection() as conn:
-        service.revoke(conn, request.cookies.get(COOKIE))
-    response.delete_cookie(COOKIE)
+        sessions.revoke(conn, sessions.bearer_token(request))

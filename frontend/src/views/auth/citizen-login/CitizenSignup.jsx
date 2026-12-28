@@ -1,16 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, UserRound } from 'lucide-react';
-import { IndianPhoneField, publicError } from './IndianPhoneField.jsx';
+import { IndianPhoneField, digitsOnly, publicError } from './IndianPhoneField.jsx';
 import { OtpField } from './OtpField.jsx';
 import { apiPost } from '../../../lib/api.js';
+import { useAuth } from '../../../context/AuthContext.jsx';
 import { Brand } from '../../../components/redesign/Brand.jsx';
 
 export function CitizenSignup() {
   const navigate = useNavigate();
+  const { signup } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [phone, setPhone] = useState('');
+  const [aadhaar, setAadhaar] = useState('');
   const [challengeId, setChallengeId] = useState('');
   const [code, setCode] = useState('');
 
@@ -42,6 +45,12 @@ export function CitizenSignup() {
 
   async function submit(event) {
     event.preventDefault();
+    if (busy) return;
+    const fullName = new FormData(event.currentTarget).get('fullName').trim();
+    if (fullName.length < 2) {
+      setError('Enter your full name.');
+      return;
+    }
     if (!challengeId) {
       await requestCode();
       return;
@@ -49,8 +58,9 @@ export function CitizenSignup() {
     setError('');
     setBusy(true);
     try {
-      await apiPost('/auth/signup', { challenge_id: challengeId, code });
-      navigate('/citizen/login', { replace: true, state: { registeredPhone: phone } });
+      const result = await signup(challengeId, code, fullName);
+      if (!result.ok) throw new Error(result.error);
+      navigate('/citizen/dashboard', { replace: true });
     } catch (failure) {
       setError(publicError(failure.message));
     } finally {
@@ -69,21 +79,41 @@ export function CitizenSignup() {
       <div className="tl-login-grid">
         <section className="tl-login-copy">
           <h1>Create a <em>citizen account.</em></h1>
-          <p>Register your phone number to sign in to TitleLock.</p>
+          <p>A citizen account gives you access to your registered parcels and transfers.</p>
         </section>
         <section className="tl-login-card" aria-labelledby="citizen-signup-status">
           <div className="tl-login-card-mark"><UserRound size={25} aria-hidden="true"/></div>
           <h2 id="citizen-signup-status">Account registration</h2>
-          <p className="tl-login-subtitle">Use a fictional phone number for this demo. Enter the code from the local OTP inbox.</p>
+          <p className="tl-login-subtitle">Verify your phone with a one-time code. Aadhaar verification will be available later.</p>
           <form ref={otpForm} className="tl-auth-form" onSubmit={submit}>
-            <IndianPhoneField id="signup-phone" value={phone} onChange={changePhone} disabled={busy}/>
+            <div className="tl-signup-fields">
+              <div className="tl-signup-field tl-signup-name">
+                <label htmlFor="signup-name">Full name</label>
+                <div className="tl-auth-field">
+                  <input id="signup-name" name="fullName" autoComplete="name" minLength={2} maxLength={100} required />
+                </div>
+              </div>
+              <div className="tl-signup-field">
+                <label htmlFor="signup-aadhaar">Aadhaar number (optional)</label>
+                <div className="tl-auth-field">
+                  <input id="signup-aadhaar" inputMode="numeric" autoComplete="off" maxLength={14}
+                    placeholder="1234-5678-9012" value={aadhaar.match(/.{1,4}/g)?.join('-') || ''}
+                    onChange={event => setAadhaar(digitsOnly(event.target.value, 12))}
+                    aria-describedby="signup-aadhaar-note" disabled={busy} />
+                </div>
+                <small id="signup-aadhaar-note">This value stays in this form.</small>
+              </div>
+              <div className="tl-signup-field">
+                <IndianPhoneField id="signup-phone" value={phone} onChange={changePhone} disabled={busy}/>
+              </div>
+            </div>
             {challengeId&&<div className="tl-signup-otp">
               <div className="tl-signup-field">
                 <label htmlFor="signup-otp">Phone verification OTP</label>
                 <OtpField id="signup-otp" value={code} onChange={setCode} disabled={busy}/>
               </div>
               <div className="tl-signup-otp-actions">
-                <p role="status">Check the local OTP inbox. Codes expire in 5 minutes.</p>
+                <p role="status">Enter the six-digit code before it expires.</p>
                 <button type="button" disabled={busy} onClick={requestCode}>Get a new OTP</button>
               </div>
             </div>}

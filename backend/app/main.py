@@ -4,7 +4,9 @@ import logging
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.exceptions import RequestValidationError
 from psycopg import OperationalError
-from .auth.routes import router as auth_router
+from starlette.concurrency import run_in_threadpool
+
+from .auth.routes import authenticate, router as auth_router
 from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool
 
@@ -32,6 +34,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router, prefix="/api")
     app.state.config = config
     app.include_router(auth_router)
+
+    public_api = {
+        ("GET", "/api/health"), ("GET", "/api/ready"),
+        ("POST", "/api/auth/citizen/otp/request"),
+        ("POST", "/api/auth/citizen/otp/verify"),
+        ("POST", "/api/auth/registrar/otp/request"),
+        ("POST", "/api/auth/registrar/otp/verify"),
+        ("POST", "/api/auth/signup"), ("POST", "/api/auth/refresh"),
+    }
+
+    @app.middleware("http")
+    async def require_session(request: Request, call_next):
+        path = request.url.path
+        if (path == "/api" or path.startswith("/api/")) and (request.method, path) not in public_api:
+            try:
+                request.state.user = await run_in_threadpool(authenticate, request)
+            except OperationalError:
+                return JSONResponse({"error": "Service unavailable"}, status_code=503)
+            if not request.state.user:
+                return JSONResponse({"error": "Sign in required"}, status_code=401,
+                                    headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"})
+        return await call_next(request)
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):

@@ -46,7 +46,7 @@ export function CitizenAuth(){
 
   async function submit(event){
     event.preventDefault();
-    if (!challengeId) return;
+    if (busy || !challengeId) return;
     setBusy(true);
     setError('');
     try {
@@ -70,13 +70,13 @@ export function CitizenAuth(){
       <motion.section className="tl-login-card" variants={{hidden:{opacity:0,y:26,scale:.98},visible:{opacity:1,y:0,scale:1,transition:{duration:.55,delay:.13,ease:[.22,1,.36,1]}}}} initial="hidden" animate="visible">
         <div className="tl-login-card-mark"><ShieldCheck size={25} strokeWidth={1.65}/></div>
         <h2>Welcome back.</h2><p className="tl-login-subtitle">Sign in to your citizen workspace.</p>
-        {!challengeId&&<div className="tl-demo-info"><InfoIcon/> <span>Use a fictional phone number. Check the local OTP inbox after requesting a code.</span></div>}
+        {!challengeId&&<div className="tl-demo-info"><InfoIcon/> <span>Request a one-time code for your registered mobile number.</span></div>}
         <form ref={otpForm} onSubmit={submit} className="tl-auth-form">
           <IndianPhoneField id="citizen-phone" value={phone} onChange={changePhone} disabled={busy}/>
           {challengeId&&<>
             <label htmlFor="citizen-otp">One-time password</label>
             <OtpField id="citizen-otp" value={code} onChange={setCode} disabled={busy}/>
-            <p className="tl-login-help" role="status">Check the local OTP inbox. Codes expire in 5 minutes.</p>
+            <p className="tl-login-help" role="status">Enter the six-digit code before it expires.</p>
           </>}
           {error&&<p className="tl-auth-error" role="alert"><AlertCircle size={17}/>{error}</p>}
           <button className="tl-demo-toggle" type="button" disabled={busy || phone.length !== 10} onClick={requestCode}>

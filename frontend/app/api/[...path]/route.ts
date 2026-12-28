@@ -8,7 +8,7 @@ async function forward(request: NextRequest, context: Context) {
   const target = backend + '/api/' + path.map(encodeURIComponent).join('/') + request.nextUrl.search;
   const headers = new Headers(request.headers);
   headers.delete('host');
-  headers.delete('authorization');
+  headers.delete('cookie');
   headers.delete('x-forwarded-for');
   headers.delete('connection');
   headers.delete('content-length');

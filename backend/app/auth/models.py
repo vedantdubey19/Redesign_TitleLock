@@ -26,6 +26,10 @@ class Verification(Payload):
     code: Code
 
 
+class Signup(Verification):
+    full_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)] | None = None
+
+
 class CitizenLogin(Verification):
     phone: Phone
 

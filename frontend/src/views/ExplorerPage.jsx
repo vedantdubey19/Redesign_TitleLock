@@ -16,7 +16,7 @@ import { getStatusCategory } from "../lib/parcelColors.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export function ExplorerPage() {
-  const { token } = useAuth();
+  const { user } = useAuth();
   const [parcels, setParcels] = useState([]);
   const [error, setError] = useState("");
   const meta = { map_center: { lat: 28.4744, lng: 77.5040, zoom: 14 } };
@@ -35,8 +35,19 @@ export function ExplorerPage() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   useEffect(() => {
-    parcelService.list(token).then(setParcels).catch((err) => setError(err.message));
-  }, [token]);
+    let active = true;
+    setParcels([]);
+    setSelectedParcel(null);
+    setError("");
+    if (user) {
+      parcelService.list().then((data) => {
+        if (active) setParcels(data);
+      }).catch((err) => {
+        if (active) setError(err.message);
+      });
+    }
+    return () => { active = false; };
+  }, [user]);
 
   const mapRef = useRef(null);
 

@@ -1,82 +1,136 @@
-// Same-origin requests use the HttpOnly session cookie.
 export const API_BASE = "/api";
 
-export function authHeaders() {
-  return {};
-}
+const entryPoints = new Set([
+  "/health", "/ready", "/auth/signup", "/auth/login",
+  "/auth/citizen/otp/request", "/auth/citizen/otp/verify",
+  "/auth/registrar/otp/request", "/auth/registrar/otp/verify",
+]);
 
+let session = null;
+let pendingRefresh = null;
 let onUnauthorized = null;
+
 export function setUnauthorizedHandler(fn) {
   onUnauthorized = fn;
 }
 
-async function request(path, options, token) {
+export function setSession(tokens) {
+  session = tokens ? {
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token,
+    expiresAt: Date.now() + tokens.expires_in * 1000,
+    lastActivity: Date.now(),
+  } : null;
+}
+
+export function recordActivity() {
+  if (session) session.lastActivity = Date.now();
+}
+
+async function send(path, options, token) {
   let res;
   try {
     res = await fetch(API_BASE + path, {
       ...options,
-      credentials: "same-origin",
-      headers: { ...options.headers, "X-TitleLock-Request": "1" },
+      credentials: "omit",
+      headers: {
+        ...options.headers,
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        "X-TitleLock-Request": "1",
+      },
     });
   } catch {
-    // fetch() rejects only on network-level failure, which here almost always
-    // means the backend isn't running. Say so, instead of "Failed to fetch".
-    throw new Error(
-      "Cannot reach TitleLock. Please try again."
-    );
+    throw new Error("Cannot reach TitleLock. Please try again.");
   }
-
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-    // Non-JSON response (a proxy error page, an empty 500).
-    if (!res.ok) throw new Error(`Request failed (HTTP ${res.status})`);
-    return null;
-  }
-
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401 && !path.startsWith("/auth/") && onUnauthorized) onUnauthorized();
-    const err = new Error(data?.error || `Request failed (HTTP ${res.status})`);
-    err.status = res.status;
-    // Carry structured payload through to the UI — the overlap refusal, for
-    // instance, ships the geometry so the error can be drawn, not just read.
-    if (data?.geometry) err.geometry = data.geometry;
-    throw err;
+    const error = new Error(data?.error || `Request failed (HTTP ${res.status})`);
+    error.status = res.status;
+    if (data?.geometry) error.geometry = data.geometry;
+    throw error;
   }
   return data;
 }
 
-export async function apiGet(path, token) {
-  return request(path, { headers: authHeaders(token) }, token);
+function clearExpired(current) {
+  if (session !== current) return;
+  setSession(null);
+  onUnauthorized?.();
 }
 
-export async function apiPost(path, body, token, isForm = false) {
-  return request(
-    path,
-    {
-      method: "POST",
-      headers: isForm
-        ? authHeaders(token)
-        : { "Content-Type": "application/json", ...authHeaders(token) },
-      body: isForm ? body : JSON.stringify(body),
-    },
-    token
-  );
+export async function refreshIfActive() {
+  const current = session;
+  if (!current) return;
+  const now = Date.now();
+  if (now - current.lastActivity >= 30 * 60_000) {
+    clearExpired(current);
+    return;
+  }
+  if (current.expiresAt - now > 60_000 || now - current.lastActivity > 5 * 60_000 ||
+      (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
+
+  if (pendingRefresh?.session === current) return pendingRefresh.result;
+  const refresh = send("/auth/refresh", { method: "POST" }, current.refreshToken)
+    .then(tokens => {
+      if (session !== current) return;
+      current.accessToken = tokens.access_token;
+      current.refreshToken = tokens.refresh_token;
+      current.expiresAt = Date.now() + tokens.expires_in * 1000;
+    })
+    .catch(error => {
+      if (error.status === 401) clearExpired(current);
+      else if (Date.now() >= current.expiresAt) throw error;
+    })
+    .finally(() => {
+      if (pendingRefresh?.result === refresh) pendingRefresh = null;
+    });
+  pendingRefresh = { session: current, result: refresh };
+  return refresh;
 }
 
-export async function login(username, role) {
-  return request("/auth/login", {
+async function request(path, options) {
+  if (entryPoints.has(path)) return send(path, options);
+  await refreshIfActive();
+  const current = session;
+  const token = current?.accessToken;
+  try {
+    return await send(path, options, token);
+  } catch (error) {
+    if (error.status !== 401 || !current || session !== current) throw error;
+    // A request started before refresh may reach FastAPI after its token was rotated.
+    if (pendingRefresh?.session === current) await pendingRefresh.result;
+    if (session === current && current.accessToken !== token) {
+      return send(path, options, current.accessToken);
+    }
+    // Keep the refresh token if an inactive tab made a background request.
+    if (Date.now() < current.expiresAt) clearExpired(current);
+    throw error;
+  }
+}
+
+export function apiGet(path) {
+  return request(path, {});
+}
+
+export function apiPost(path, body, _token, isForm = false) {
+  return request(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, role }),
+    headers: isForm ? {} : { "Content-Type": "application/json" },
+    body: isForm ? body : JSON.stringify(body),
   });
 }
 
-export async function currentSession(token) {
-  return apiGet("/auth/me", token);
+export function login(username, role) {
+  return apiPost("/auth/login", { username, role });
 }
 
-export async function logout(token) {
-  return apiPost("/auth/logout", {}, token);
+export function currentSession() {
+  return apiGet("/auth/me");
+}
+
+export async function logout() {
+  if (!session) return;
+  recordActivity();
+  await apiPost("/auth/logout", {});
+  setSession(null);
 }

@@ -1,29 +1,14 @@
-import hashlib
-import hmac
-import secrets
 from uuid import uuid4
 
 from fastapi import HTTPException
 from psycopg.rows import dict_row
 
-from .delivery import local_delivery
-
-
-def otp_digest(config, challenge, purpose, identifier, code):
-    if not config.otp_secret or config.otp_provider != "mock":
-        raise HTTPException(503, "OTP delivery is unavailable")
-    message = f"{challenge}:{purpose}:{identifier}:{code}"
-    return hmac.digest(config.otp_secret.get_secret_value().encode(), message.encode(), "sha256").hex()
-
-
-def token_digest(token):
-    return hashlib.sha256(token.encode()).hexdigest()
+from .providers import Delivery, otp_provider
 
 
 def issue(conn, config, purpose, identifier, source):
     challenge = uuid4()
-    code = f"{secrets.randbelow(1000000):06d}"
-    digest = otp_digest(config, challenge, purpose, identifier, code)
+    provider = otp_provider(config, purpose)
     with conn.cursor(row_factory=dict_row) as cur:
         # Serialize concurrent sends for the same source and identifier.
         for key in ("ip:" + source, "id:" + identifier):
@@ -56,16 +41,25 @@ def issue(conn, config, purpose, identifier, source):
             UPDATE otp_challenges SET used = true
             WHERE identifier = %s AND purpose = %s AND NOT used
         """, (identifier, purpose))
-        cur.execute("""
-            INSERT INTO otp_challenges
-                (id, purpose, identifier, source, account_id, destination, digest)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-        """, (challenge, purpose, identifier, source, account and account["id"], destination, digest))
+        delivery = Delivery()
+        failure = None
         if destination:
             try:
-                local_delivery(challenge, destination, code)
-            except OSError:
-                raise HTTPException(503, "OTP delivery is unavailable") from None
+                delivery = provider.send(challenge, purpose, identifier, destination)
+            except HTTPException as exc:
+                # Record the send attempt even if delivery timed out after the carrier accepted it.
+                destination = None
+                failure = exc
+        cur.execute("""
+            INSERT INTO otp_challenges
+                (id, purpose, identifier, source, account_id, destination, digest,
+                 provider, provider_ref, expires_at)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,clock_timestamp() + %s * interval '1 second')
+        """, (challenge, purpose, identifier, source, account and account["id"], destination,
+              delivery.digest, config.otp_provider, delivery.reference, delivery.lifetime))
+        if failure:
+            conn.commit()
+            raise failure
     return {"challenge_id": challenge}
 
 
@@ -75,23 +69,25 @@ def verify(conn, config, payload, purpose, identifier=None):
             SELECT * FROM otp_challenges
             WHERE id = %s AND purpose = %s AND NOT used AND attempts < 5
               AND created_at > now() - interval '5 minutes'
+              AND coalesce(expires_at, created_at + interval '5 minutes') > clock_timestamp()
             FOR UPDATE
         """, (payload.challenge_id, purpose))
         row = cur.fetchone()
         if not row:
             return None
-        digest = otp_digest(config, row["id"], purpose, row["identifier"], payload.code)
-        if (not hmac.compare_digest(digest, row["digest"]) or not row["destination"]
-                or (identifier is not None and identifier != row["identifier"])):
+        if row["provider"] != config.otp_provider or not row["destination"]:
+            return None
+        if ((identifier is not None and identifier != row["identifier"])
+                or not otp_provider(config, purpose).check(row, payload.code)):
             cur.execute("UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = %s", (row["id"],))
             return None
         cur.execute("UPDATE otp_challenges SET used = true WHERE id = %s", (row["id"],))
         if purpose == "signup":
             cur.execute("""
                 INSERT INTO accounts (phone, username, name, role)
-                VALUES (%s, %s, 'Citizen', 'CITIZEN')
+                VALUES (%s, %s, %s, 'CITIZEN')
                 ON CONFLICT DO NOTHING RETURNING id, username, name, role
-            """, (row["destination"], "citizen-" + uuid4().hex))
+            """, (row["destination"], "citizen-" + uuid4().hex, payload.full_name or "Citizen"))
             return cur.fetchone()
 
         cur.execute("""
@@ -100,30 +96,4 @@ def verify(conn, config, payload, purpose, identifier=None):
                 ((%s = 'registrar' AND badge = %s) OR (%s = 'citizen' AND badge IS NULL))
             FOR UPDATE
         """, (row["account_id"], row["destination"], purpose, identifier, purpose))
-        return cur.fetchone()
-
-
-def new_session(conn, user, previous):
-    revoke(conn, previous)
-    conn.execute("DELETE FROM sessions WHERE created_at < now() - interval '8 hours'")
-    token = secrets.token_urlsafe(32)
-    conn.execute("INSERT INTO sessions (digest, account_id, role) VALUES (%s,%s,%s)",
-                 (token_digest(token), user["id"], user["role"]))
-    return token
-
-
-def revoke(conn, token):
-    if token:
-        conn.execute("DELETE FROM sessions WHERE digest = %s", (token_digest(token),))
-
-
-def session_user(conn, token):
-    with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute("""
-            UPDATE sessions s SET last_seen = now() FROM accounts a
-            WHERE s.digest = %s AND s.account_id = a.id AND a.active AND s.role = a.role
-              AND s.created_at > now() - interval '8 hours'
-              AND s.last_seen > now() - interval '30 minutes'
-            RETURNING a.id, a.username, a.name, a.role
-        """, (token_digest(token),))
         return cur.fetchone()
