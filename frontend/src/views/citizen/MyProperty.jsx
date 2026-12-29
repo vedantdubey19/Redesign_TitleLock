@@ -71,7 +71,7 @@ export function MyProperty() {
   const [errorMsg, setErrorMsg] = useState("");
   const [propertyQuery, setPropertyQuery] = useState("");
   const [propertyStatus, setPropertyStatus] = useState("ALL");
-  const [targetBuyer, setTargetBuyer] = useState("USR-BUY-001");
+  const [targetBuyer] = useState("USR-BUY-001");
 
   const [selectedParcel, setSelectedParcel] = useState(null);
   const [inspectorView, setInspectorView] = useState("3d");
@@ -191,10 +191,6 @@ export function MyProperty() {
           <p>Registered parcels, interactive 3D survey models, and conveyance tokens.</p>
         </div>
         <div className="tl-prop-header-actions">
-          <Link to="/" className="tl-btn-secondary">
-            <MapIcon size={15} />
-            <span>Map view</span>
-          </Link>
           <Link to="/citizen/sell-keys" className="tl-btn-primary">
             <KeyRound size={15} />
             <span>Sell tokens ({tokens.length})</span>
@@ -264,19 +260,6 @@ export function MyProperty() {
         </div>
 
         <div className="tl-toolbar-right">
-          <label className="tl-buyer-picker">
-            <span>Buyer</span>
-            <select
-              aria-label="Target Buyer for Sell Token Issuance"
-              value={targetBuyer}
-              onChange={(e) => setTargetBuyer(e.target.value)}
-            >
-              <option value="USR-BUY-001">Amit Sharma (USR-BUY-001)</option>
-              <option value="USR-OWN-001">Rajesh Kumar (USR-OWN-001)</option>
-              <option value="USR-SUC-001">Rohan Nair (USR-SUC-001)</option>
-            </select>
-          </label>
-
           <div className="tl-toolbar-search">
             <Search size={14} />
             <input

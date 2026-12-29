@@ -1,15 +1,13 @@
-import React, { useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import React from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { Home, FileText, ArrowRightLeft, Bell, Search } from "lucide-react";
+import { Home, FileText, ArrowRightLeft, Bell } from "lucide-react";
 import { Brand } from "../redesign/Brand.jsx";
 
 export function CitizenShell({ children }) {
   const { user, isDeceased } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
-  const [search, setSearch] = useState("");
 
   const name = user?.name || user?.username || "Citizen";
   const initials = name
@@ -51,21 +49,6 @@ export function CitizenShell({ children }) {
           <nav className="tl-workspace-nav" aria-label="Citizen navigation">
             {primary.map(item)}
           </nav>
-          <form
-            className="tl-citizen-search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (search.trim()) navigate("/?ulpin=" + encodeURIComponent(search.trim()));
-            }}
-          >
-            <Search size={17} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search ULPIN"
-              placeholder="Search parcel ID (ULPIN)…"
-            />
-          </form>
           <div className="tl-citizen-top-actions">
             <Link to="/citizen/notifications" title="Notifications" aria-label="Notifications">
               <Bell size={19} />

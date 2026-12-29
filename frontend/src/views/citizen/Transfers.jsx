@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowDownUp, ArrowRight, Search, SearchX, Map as MapIcon } from "lucide-react";
+import { ArrowDownUp, ArrowRight, Search, SearchX } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { transferService, normalizeTransfer } from "../../services/liveData.js";
 import { formatArea, formatCurrencyINR, formatDate } from "../../lib/utils.js";
@@ -121,10 +121,6 @@ export function Transfers() {
           <p>Conveyance petitions, multi-owner approvals, and registration settlements.</p>
         </div>
         <div className="tl-prop-header-actions">
-          <Link to="/" className="tl-btn-secondary">
-            <MapIcon size={15} />
-            <span>Map view</span>
-          </Link>
           <Link to="/citizen/my-properties" className="tl-btn-primary">
             <span>My properties</span>
             <ArrowRight size={15} />
