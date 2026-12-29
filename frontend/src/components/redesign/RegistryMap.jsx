@@ -21,12 +21,19 @@ const roadWidth = (a, b) => [
   17, ['match', ['get', 'class'], ['motorway', 'trunk'], a * 5, ['primary', 'secondary'], b * 5, ['tertiary', 'minor'], 8, 4]
 ];
 function buildGlobeLightStyle(satelliteOn, buildingsOn, view3dOn) {
+  const origin = getOrigin();
   return {
     version: 8,
     projection: { type: 'globe' },
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sky: GLOBE_SKY,
     sources: {
+      ne2_boot: {
+        type: 'raster',
+        tiles: [`${origin}/map-data/cache/natural_earth/ne2sr/{z}/{x}/{y}.png`],
+        tileSize: 256,
+        maxzoom: 2
+      },
       omt: {
         type: 'vector',
         tiles: ['https://tiles.openfreemap.org/planet/20261220_080001_pt/{z}/{x}/{y}.pbf'],
@@ -44,7 +51,8 @@ function buildGlobeLightStyle(satelliteOn, buildingsOn, view3dOn) {
       }
     },
     layers: [
-      { id: 'st-bg', type: 'background', paint: { 'background-color': '#f5f3ef' } },
+      { id: 'st-bg', type: 'background', paint: { 'background-color': ['interpolate', ['linear'], ['zoom'], 3, '#aadaff', 5.5, '#f5f3ef'] } },
+      { id: 'ne2-boot', type: 'raster', source: 'ne2_boot', maxzoom: 5.5, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.92, 3.5, 0.75, 5, 0] } },
       { id: 'st-green', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['grass', 'wood', 'farmland']]], paint: { 'fill-color': '#d8ead2', 'fill-opacity': 0.8 } },
       { id: 'st-park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': '#c8e6c4', 'fill-opacity': 0.9 } },
       { id: 'st-water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#aadaff' } },

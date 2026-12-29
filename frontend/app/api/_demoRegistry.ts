@@ -13,7 +13,8 @@ interface DemoState {
   auditEvents: JsonRecord[];
   riskAssessments: JsonRecord[];
   sessions: Map<string, JsonRecord>;
-  otps: Map<string, { code: string; expiresAt: number }>;
+  refreshTokens: Map<string, string>;
+  otps: Map<string, { code: string; subject: string; purpose?: string; expiresAt: number }>;
 }
 
 const PHONE_DIRECTORY: Record<string, { userId: string; name: string; roles: string[] }> = {
@@ -127,16 +128,17 @@ function initState(): DemoState {
     })),
     riskAssessments: clone(mockData.risk_assessments || []),
     sessions: new Map(),
+    refreshTokens: new Map(),
     otps: new Map(),
   };
 }
 
-const g = globalThis as typeof globalThis & { __titlelockDemoStateV2?: DemoState };
+const g = globalThis as typeof globalThis & { __titlelockDemoStateV3?: DemoState };
 function getState(): DemoState {
-  if (!g.__titlelockDemoStateV2) {
-    g.__titlelockDemoStateV2 = initState();
+  if (!g.__titlelockDemoStateV3) {
+    g.__titlelockDemoStateV3 = initState();
   }
-  return g.__titlelockDemoStateV2;
+  return g.__titlelockDemoStateV3;
 }
 
 export function safePublicRecord(value: unknown): unknown {
@@ -154,26 +156,36 @@ export function getDemoSession(authHeader: string | null): JsonRecord | null {
   return getState().sessions.get(token) || null;
 }
 
-function issueOtp(key: string): string {
+function issueOtp(key: string, subject: string, purpose?: string): { challenge_id: string; demo_code: string } {
   const code = String(Math.floor(100000 + Math.random() * 900000));
-  getState().otps.set(key, { code, expiresAt: Date.now() + 5 * 60 * 1000 });
-  return code;
+  const challenge_id = "chg_" + crypto.randomBytes(10).toString("hex");
+  const entry = { code, subject, purpose, expiresAt: Date.now() + 5 * 60 * 1000 };
+  const otps = getState().otps;
+  otps.set(challenge_id, entry);
+  otps.set(key, entry);
+  return { challenge_id, demo_code: code };
 }
 
-function verifyOtp(key: string, code: string): boolean {
-  const entry = getState().otps.get(key);
-  if (!entry) return false;
+function verifyOtp(key: string, code: string, challengeId?: string): { ok: true; subject: string } | { ok: false } {
+  const otps = getState().otps;
+  const lookupKey = challengeId ? String(challengeId).trim() : key;
+  const entry = otps.get(lookupKey) || otps.get(key);
+  if (!entry) return { ok: false };
   if (Date.now() > entry.expiresAt) {
-    getState().otps.delete(key);
-    return false;
+    otps.delete(lookupKey);
+    otps.delete(key);
+    return { ok: false };
   }
-  if (entry.code !== String(code || "").trim()) return false;
-  getState().otps.delete(key);
-  return true;
+  if (entry.code !== String(code || "").trim()) return { ok: false };
+  otps.delete(lookupKey);
+  otps.delete(key);
+  return { ok: true, subject: entry.subject };
 }
 
 function createSession(user: JsonRecord, activeRole?: string): JsonRecord {
-  const token = "tl_" + crypto.randomBytes(20).toString("hex");
+  const state = getState();
+  const accessToken = "tl_" + crypto.randomBytes(20).toString("hex");
+  const refreshToken = "tlr_" + crypto.randomBytes(20).toString("hex");
   const roles = Array.isArray(user.roles) && user.roles.length ? user.roles : ["OWNER"];
   const role = activeRole && roles.includes(activeRole) ? activeRole : roles[0];
   const username =
@@ -182,7 +194,10 @@ function createSession(user: JsonRecord, activeRole?: string): JsonRecord {
     user.name?.toLowerCase().replace(/\s+/g, ".") ||
     user.id;
   const session: JsonRecord = {
-    token,
+    token: accessToken,
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    expires_in: 600,
     id: user.id,
     user_id: user.id,
     username,
@@ -196,7 +211,22 @@ function createSession(user: JsonRecord, activeRole?: string): JsonRecord {
     organization: user.organization || "Public Registry",
     designation: user.designation || role,
   };
-  getState().sessions.set(token, session);
+  session.user = {
+    id: session.id,
+    user_id: session.user_id,
+    username: session.username,
+    name: session.name,
+    email: session.email,
+    phone: session.phone,
+    badge: session.badge,
+    role: session.role,
+    roles: session.roles,
+    active_role: session.active_role,
+    organization: session.organization,
+    designation: session.designation,
+  };
+  state.sessions.set(accessToken, session);
+  state.refreshTokens.set(refreshToken, accessToken);
   return session;
 }
 
@@ -226,17 +256,20 @@ export async function handleDemoApi(
     if (!/^\d{10}$/.test(phone)) {
       return NextResponse.json({ error: "Enter a valid 10-digit phone number." }, { status: 400 });
     }
-    const demo_code = issueOtp(`citizen:${phone}`);
-    return NextResponse.json({ demo_code, phone, expires_in: 300 });
+    const { challenge_id, demo_code } = issueOtp(`citizen:${phone}`, phone, body.purpose);
+    return NextResponse.json({ challenge_id, demo_code, phone, expires_in: 300 });
   }
 
   if (path === "/auth/citizen/otp/verify" && method === "POST") {
     const body = await readJsonBody(request);
-    const phone = String(body.phone || "").replace(/[^0-9]/g, "");
+    const rawPhone = String(body.phone || "").replace(/[^0-9]/g, "");
     const code = String(body.code || "").trim();
-    if (!verifyOtp(`citizen:${phone}`, code)) {
+    const challengeId = body.challenge_id ? String(body.challenge_id) : undefined;
+    const verified = verifyOtp(`citizen:${rawPhone}`, code, challengeId);
+    if (!verified.ok) {
       return NextResponse.json({ error: "Invalid or expired OTP code." }, { status: 401 });
     }
+    const phone = rawPhone || verified.subject;
 
     let user = state.users.find((u) => u.phone === phone);
     if (!user) {
@@ -270,33 +303,36 @@ export async function handleDemoApi(
 
   if (path === "/auth/signup" && method === "POST") {
     const body = await readJsonBody(request);
-    const phone = String(body.phone || "").replace(/[^0-9]/g, "");
+    const challengeId = body.challenge_id ? String(body.challenge_id) : undefined;
+    const rawPhone = String(body.phone || "").replace(/[^0-9]/g, "");
     const code = String(body.code || "").trim();
     const fullName = String(body.full_name || "").trim();
+    const verified = verifyOtp(`citizen:${rawPhone}`, code, challengeId);
+    if (!verified.ok) {
+      return NextResponse.json({ error: "Invalid or expired OTP code." }, { status: 401 });
+    }
+    const phone = rawPhone || verified.subject;
     if (!fullName || !/^\d{10}$/.test(phone)) {
       return NextResponse.json({ error: "Valid name and 10-digit phone are required." }, { status: 400 });
     }
-    if (!verifyOtp(`citizen:${phone}`, code)) {
-      return NextResponse.json({ error: "Invalid or expired OTP code." }, { status: 401 });
+    let user = state.users.find((u) => u.phone === phone);
+    if (user) {
+      user.name = fullName;
+    } else {
+      user = {
+        id: `USR-CIT-${phone.slice(-4)}`,
+        name: fullName,
+        phone,
+        aadhaar_last4: String(body.aadhaar_number || "").slice(-4),
+        email: `${fullName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@demo.local`,
+        roles: ["OWNER", "BUYER"],
+        identity_status: "VERIFIED",
+        account_status: "ACTIVE",
+      };
+      state.users.push(user);
     }
-    const existing = state.users.find((u) => u.phone === phone);
-    if (existing) {
-      existing.name = fullName;
-      return NextResponse.json({ user_id: existing.id, phone, name: fullName }, { status: 201 });
-    }
-    const newUser: JsonRecord = {
-      id: `USR-CIT-${phone.slice(-4)}`,
-      name: fullName,
-      phone,
-      aadhaar_last4: String(body.aadhaar_number || "").slice(-4),
-      email: `${fullName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@demo.local`,
-      roles: ["OWNER", "BUYER"],
-      identity_status: "VERIFIED",
-      account_status: "ACTIVE",
-    };
-    state.users.push(newUser);
-    ensureCitizenHasDemoParcels(state, newUser);
-    return NextResponse.json({ user_id: newUser.id, phone, name: fullName }, { status: 201 });
+    ensureCitizenHasDemoParcels(state, user);
+    return NextResponse.json(createSession(user, user.roles?.[0] || "OWNER"), { status: 201 });
   }
 
   if (path === "/auth/registrar/otp/request" && method === "POST") {
@@ -305,17 +341,20 @@ export async function handleDemoApi(
     if (!badge) {
       return NextResponse.json({ error: "Registrar badge is required." }, { status: 400 });
     }
-    const demo_code = issueOtp(`registrar:${badge.toLowerCase()}`);
-    return NextResponse.json({ demo_code, badge, expires_in: 300 });
+    const { challenge_id, demo_code } = issueOtp(`registrar:${badge.toLowerCase()}`, badge);
+    return NextResponse.json({ challenge_id, demo_code, badge, expires_in: 300 });
   }
 
   if (path === "/auth/registrar/otp/verify" && method === "POST") {
     const body = await readJsonBody(request);
-    const badge = String(body.badge || "").trim();
+    const rawBadge = String(body.badge || "").trim();
     const code = String(body.code || "").trim();
-    if (!verifyOtp(`registrar:${badge.toLowerCase()}`, code)) {
+    const challengeId = body.challenge_id ? String(body.challenge_id) : undefined;
+    const verified = verifyOtp(`registrar:${rawBadge.toLowerCase()}`, code, challengeId);
+    if (!verified.ok) {
       return NextResponse.json({ error: "Invalid or expired OTP code." }, { status: 401 });
     }
+    const badge = rawBadge || verified.subject;
     const user =
       state.users.find(
         (u) =>
@@ -329,6 +368,21 @@ export async function handleDemoApi(
         roles: ["REGISTRAR"],
       };
     return NextResponse.json(createSession({ ...user, badge }, "REGISTRAR"));
+  }
+
+  if (path === "/auth/refresh" && method === "POST") {
+    const token = (authHeader || "").replace(/^Bearer\s+/i, "").trim();
+    const prevAccess = state.refreshTokens.get(token);
+    const oldSession = prevAccess ? state.sessions.get(prevAccess) : null;
+    if (!oldSession) return NextResponse.json({ error: "Invalid or expired refresh token" }, { status: 401 });
+    state.refreshTokens.delete(token);
+    if (prevAccess) state.sessions.delete(prevAccess);
+    const refreshed = createSession(oldSession.user || oldSession, oldSession.role);
+    return NextResponse.json({
+      access_token: refreshed.access_token,
+      refresh_token: refreshed.refresh_token,
+      expires_in: refreshed.expires_in,
+    });
   }
 
   if (path === "/auth/login" && method === "POST") {

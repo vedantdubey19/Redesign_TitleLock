@@ -15,6 +15,7 @@ export function CitizenSignup() {
   const [phone, setPhone] = useState('');
   const [aadhaar, setAadhaar] = useState('');
   const [challengeId, setChallengeId] = useState('');
+  const [demoCode, setDemoCode] = useState('');
   const [code, setCode] = useState('');
 
   const otpForm = useRef(null);
@@ -25,6 +26,7 @@ export function CitizenSignup() {
   function changePhone(value) {
     setPhone(value);
     setChallengeId('');
+    setDemoCode('');
     setCode('');
     setError('');
   }
@@ -35,6 +37,7 @@ export function CitizenSignup() {
     try {
       const result = await apiPost('/auth/citizen/otp/request', { phone, purpose: 'signup' });
       setChallengeId(result.challenge_id);
+      setDemoCode(result.demo_code || '');
       setCode('');
     } catch (failure) {
       setError(publicError(failure.message));
@@ -113,7 +116,7 @@ export function CitizenSignup() {
                 <OtpField id="signup-otp" value={code} onChange={setCode} disabled={busy}/>
               </div>
               <div className="tl-signup-otp-actions">
-                <p role="status">Enter the six-digit code before it expires.</p>
+                <p role="status">Enter the six-digit code before it expires.{demoCode ? <> Demo OTP: <strong>{demoCode}</strong></> : null}</p>
                 <button type="button" disabled={busy} onClick={requestCode}>Get a new OTP</button>
               </div>
             </div>}

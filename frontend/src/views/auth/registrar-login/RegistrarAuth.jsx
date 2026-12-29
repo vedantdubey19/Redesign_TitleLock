@@ -16,6 +16,7 @@ export function RegistrarAuth() {
   const location = useLocation();
   const [badge, setBadge] = useState('');
   const [challengeId, setChallengeId] = useState('');
+  const [demoCode, setDemoCode] = useState('');
   const [code, setCode] = useState('');
   const form = useRef(null);
   const [error, setError] = useState('');
@@ -36,6 +37,7 @@ export function RegistrarAuth() {
 
   function resetOtp() {
     setChallengeId('');
+    setDemoCode('');
     setCode('');
     setError('');
   }
@@ -47,6 +49,7 @@ export function RegistrarAuth() {
       const challenge = await apiPost('/auth/registrar/otp/request', { badge });
       setCode('');
       setChallengeId(challenge.challenge_id);
+      setDemoCode(challenge.demo_code || '');
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -105,7 +108,7 @@ export function RegistrarAuth() {
               <label htmlFor="registrar-otp">One-time password</label>
               <OtpField id="registrar-otp" value={code} onChange={setCode} disabled={busy}/>
               <div className="tl-signup-otp-actions">
-                <p role="status">Check the local OTP inbox. Codes expire in 5 minutes.</p>
+                <p role="status">Check the local OTP inbox. Codes expire in 5 minutes.{demoCode ? <> Demo OTP: <strong>{demoCode}</strong></> : null}</p>
                 <button type="button" disabled={busy} onClick={requestCode}>Get a new OTP</button>
               </div>
             </div>}

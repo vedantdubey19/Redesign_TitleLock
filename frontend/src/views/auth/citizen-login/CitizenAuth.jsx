@@ -14,6 +14,7 @@ export function CitizenAuth(){
   const [phone,setPhone]=useState(location.state?.registeredPhone||'');
   const [code,setCode]=useState('');
   const [challengeId,setChallengeId]=useState('');
+  const [demoCode,setDemoCode]=useState('');
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
 
   const otpForm = useRef(null);
@@ -25,6 +26,7 @@ export function CitizenAuth(){
     setPhone(value);
     setCode('');
     setChallengeId('');
+    setDemoCode('');
     setError('');
   }
   const requested=location.state?.from?.pathname;
@@ -37,6 +39,7 @@ export function CitizenAuth(){
       const result = await apiPost('/auth/citizen/otp/request', {phone});
       setCode('');
       setChallengeId(result.challenge_id);
+      setDemoCode(result.demo_code || '');
     } catch (failure) {
       setError(publicError(failure.message));
     } finally {
@@ -76,7 +79,7 @@ export function CitizenAuth(){
           {challengeId&&<>
             <label htmlFor="citizen-otp">One-time password</label>
             <OtpField id="citizen-otp" value={code} onChange={setCode} disabled={busy}/>
-            <p className="tl-login-help" role="status">Enter the six-digit code before it expires.</p>
+            <p className="tl-login-help" role="status">Enter the six-digit code before it expires.{demoCode ? <> Demo OTP: <strong>{demoCode}</strong></> : null}</p>
           </>}
           {error&&<p className="tl-auth-error" role="alert"><AlertCircle size={17}/>{error}</p>}
           <button className="tl-demo-toggle" type="button" disabled={busy || phone.length !== 10} onClick={requestCode}>

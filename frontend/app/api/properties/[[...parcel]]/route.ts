@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { handleDemoApi } from '../../_demoRegistry';
 
 const backend = process.env.TITLELOCK_API_URL || 'http://127.0.0.1:5000';
 
@@ -30,7 +31,12 @@ async function forward(request: NextRequest, context: Context) {
     resHeaders.set('cache-control', 'no-store');
     return new Response(response.body, { status: response.status, headers: resHeaders });
   } catch {
-    return NextResponse.json({ error: 'TitleLock service unavailable' }, { status: 503 });
+    const demoReq = new NextRequest(request.url, {
+      method: request.method,
+      headers: request.headers,
+      ...(bodyBuffer ? { body: bodyBuffer } : {}),
+    });
+    return handleDemoApi(demoReq, ['properties', ...parcel]);
   }
 }
 

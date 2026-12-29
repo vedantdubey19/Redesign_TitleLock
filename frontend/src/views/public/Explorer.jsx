@@ -121,7 +121,7 @@ export function ExplorerPage(){
           <ChevronDown size={16} className={parcelsOpen?'':'tl-rotate'}/>
         </button>
       </div>
-      {error&&<p className="tl-muted tl-parcels-empty" role="alert">Check the Flask API connection and retry.</p>}
+      {error&&<p className="tl-muted tl-parcels-empty" role="alert">Start the TitleLock API server on port 5000 and retry.</p>}
       <AnimatePresence initial={false}>
         {parcelsOpen&&<motion.div className="tl-right-parcels-body" initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} transition={{duration:0.2}}>
           <div className="tl-results tl-results-right">
