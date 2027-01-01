@@ -1,154 +1,217 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext.jsx";
-import { useLiveTransfers } from "../../services/liveData.js";
-import { StatusChip } from "../../components/StatusChip.jsx";
-import { formatCurrencyINR, formatDate } from "../../lib/utils.js";
-import {
-  Inbox,
-  ArrowRightLeft,
-  ShieldCheck,
-  ShieldAlert,
-  AlertTriangle,
-  ArrowRight,
-  KeyRound
-} from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowUpDown, ChevronRight, KeyRound, Plus, Search, X } from "lucide-react";
+import { transferService, useLiveResource, useLiveTransfers, workspaceService } from "../../services/liveData.js";
+import { formatArea, formatCurrencyINR } from "../../lib/utils.js";
 
-export function Queue() {
-  const { token } = useAuth();
-  const { data: transfers, loading, error } = useLiveTransfers(token);
-  const [filter, setFilter] = useState("ALL");
+const closed = ["COMMITTED", "COMPLETED", "SETTLED", "REJECTED", "EXPIRED"];
+const filters = [
+  ["ALL", "All", () => true],
+  ["PENDING", "Pending", t => !closed.includes(t.status)],
+  ["HIGH_RISK", "High risk", t => t.risk_score >= 50 && !closed.includes(t.status)],
+  ["COMMITTED", "Completed", t => ["COMMITTED", "COMPLETED", "SETTLED"].includes(t.status)],
+  ["REJECTED", "Closed", t => ["REJECTED", "EXPIRED"].includes(t.status)],
+];
 
-  const filteredTransfers = transfers.filter((t) => {
-    if (filter === "ALL") return true;
-    if (filter === "HIGH_RISK") return t.risk_score >= 50 || t.status?.includes("HIGH_RISK") || t.status?.includes("BLOCKED");
-    if (filter === "PENDING") return t.status === "PENDING_OWNER_CONSENT" || t.status === "AWAITING_REGISTRAR" || t.status === "SUBMITTED_TO_REGISTRAR";
-    if (filter === "COMMITTED") return t.status === "COMMITTED" || t.status === "SETTLED";
-    if (filter === "REJECTED") return t.status === "REJECTED" || t.status === "EXPIRED";
-    return true;
-  });
+const labels = {
+  AWAITING_REGISTRAR: "Registrar review",
+  AWAITING_OWNER_APPROVALS: "Owner approvals",
+  PENDING_OWNER_CONSENT: "Owner consent",
+  HIGH_RISK_BLOCKED: "High risk",
+  BLOCKED_FROZEN_PARCEL: "Frozen parcel",
+  BLOCKED_SUCCESSION_PENDING: "Succession pending",
+  BLOCKED_KEY_RECOVERY: "Key recovery",
+  READY_TO_COMMIT: "Ready to seal",
+};
+
+export function PetitionStatus({ status }) {
+  const tone = status.includes("BLOCKED") || status === "REJECTED" ? "red"
+    : ["COMMITTED", "COMPLETED", "SETTLED"].includes(status) ? "green"
+    : status === "EXPIRED" ? "grey"
+    : ["AWAITING_REGISTRAR", "READY_TO_COMMIT"].includes(status) ? "ready" : "orange";
+  const label = labels[status] || status.toLowerCase().replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
+  return <span className={"reg-status " + tone}>{label}</span>;
+}
+
+function NewPetition({ onClose }) {
+  const dialog = useRef(null);
+  const confirmation = useRef(null);
+  const navigate = useNavigate();
+  const { data: parcels, loading, error, refresh } = useLiveResource(workspaceService.eligibleParcels);
+  const [ulpin, setUlpin] = useState("");
+  const [pendingParcel, setPendingParcel] = useState(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const selected = parcels?.find(parcel => parcel.ulpin === ulpin);
+
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  function selectParcel(event) {
+    const parcel = parcels.find(item => item.ulpin === event.target.value);
+    setMessage("");
+    if (!parcel) {
+      setUlpin("");
+      return;
+    }
+    setPendingParcel(parcel);
+    confirmation.current.showModal();
+  }
+
+  async function createPetition(event) {
+    event.preventDefault();
+    if (busy || !selected) return;
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setMessage("");
+    try {
+      const petition = await transferService.create({
+        parcel_id: selected.ulpin,
+        buyer_aadhaar: form.get("buyer_aadhaar").replaceAll(" ", ""),
+        agreed_price_inr: Number(form.get("price")),
+      });
+      navigate("/registrar/transfers/" + petition.transfer_id);
+    } catch (err) {
+      setMessage(err.message);
+      if (err.status === 409) {
+        setUlpin("");
+        refresh();
+      }
+      setBusy(false);
+    }
+  }
 
   return (
-    <div className="space-y-6 text-left animate-fade-slide-up">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EAECF0] pb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#101828]">
-            Sub-Registrar Transfer Petitions Queue
-          </h1>
-          <div className="flex items-center gap-4 mt-1">
-            <p className="text-xs text-[#475467]">
-              Statutory conveyance petitions awaiting registrar review, risk adjudication, and cryptographic seal.
-            </p>
-            <Link to="/workflow" className="rounded-md bg-[#0B3A67] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#1769AA] transition-colors">
-              + Start Petition
-            </Link>
-          </div>
+    <dialog ref={dialog} className="reg-new" aria-labelledby="new-petition-title"
+      onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+      <div className="reg-panel-title">
+        <h2 id="new-petition-title">New transfer petition</h2>
+        <button type="button" aria-label="Close" onClick={onClose} disabled={busy}><X size={20} /></button>
+      </div>
+      <form onSubmit={createPetition}>
+        <label>Parcel
+          <select required value={ulpin} disabled={busy || !parcels?.length} onChange={selectParcel}>
+            <option value="">{loading ? "Loading parcels…" : "Select a parcel"}</option>
+            {parcels?.map(p => <option key={p.ulpin} value={p.ulpin}>{p.locality} · {p.ulpin}</option>)}
+          </select>
+        </label>
+        {parcels?.length === 0 && <p>No parcels are available for a new petition.</p>}
+        {selected && <div className="reg-parcel-summary">
+          <strong>{selected.owners.map(o => o.name).join(", ")}</strong>
+          <span>{selected.survey_number} · {formatArea(selected.area_sqm)}</span>
+        </div>}
+        <label>Buyer Aadhaar number
+          <input name="buyer_aadhaar" type="text" inputMode="numeric" autoComplete="off"
+            required pattern="[0-9]{4} ?[0-9]{4} ?[0-9]{4}" maxLength={14}
+            title="Enter a 12-digit demo Aadhaar number" placeholder="12-digit demo Aadhaar number"
+            disabled={busy} />
+        </label>
+        <label>Sale value (₹)
+          <input name="price" type="number" min="1" max="999999999999" step="1" required
+            placeholder="Amount in rupees" disabled={busy} />
+        </label>
+        {(error || message) && <p role="alert">{error || message}</p>}
+        <div className="reg-decisions">
+          <button type="button" className="tl-btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
+          <button className="tl-btn-primary" disabled={busy || !selected}>{busy ? "Creating…" : "Create petition"}</button>
         </div>
+      </form>
+      <dialog ref={confirmation} className="reg-new reg-confirm" aria-labelledby="confirm-parcel-title"
+        onCancel={event => event.stopPropagation()} onClose={() => setPendingParcel(null)}>
+        <div className="reg-panel-title">
+          <h2 id="confirm-parcel-title">Confirm property</h2>
+        </div>
+        {pendingParcel && <dl>
+          <dt>Locality</dt><dd>{pendingParcel.locality}</dd>
+          <dt>Parcel ID</dt><dd>{pendingParcel.ulpin}</dd>
+          <dt>Survey no.</dt><dd>{pendingParcel.survey_number}</dd>
+          <dt>Area</dt><dd>{formatArea(pendingParcel.area_sqm)}</dd>
+          <dt>Owners</dt><dd>{pendingParcel.owners.map(owner => owner.name).join(", ")}</dd>
+        </dl>}
+        <div className="reg-decisions">
+          <button type="button" className="tl-btn-secondary" onClick={() => confirmation.current.close()}>Cancel</button>
+          <button type="button" className="tl-btn-primary" disabled={!pendingParcel} onClick={() => {
+            setUlpin(pendingParcel.ulpin);
+            confirmation.current.close();
+          }}>Confirm property</button>
+        </div>
+      </dialog>
+    </dialog>
+  );
+}
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap gap-1 rounded-lg bg-[#F2F4F7] p-1 border border-[#D0D5DD] text-xs">
-          {["ALL", "PENDING", "HIGH_RISK", "COMMITTED", "REJECTED"].map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-md font-semibold transition-colors flex-1 sm:flex-initial text-center whitespace-nowrap ${
-                filter === f ? "bg-[#0B3A67] text-white shadow-sm" : "text-[#475467] hover:text-[#101828]"
-              }`}
-            >
-              {f.replace(/_/g, " ")}
+export function Queue() {
+  const { data: transfers, loading, error } = useLiveTransfers();
+  const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("id");
+  const [creating, setCreating] = useState(false);
+  const active = filters.find(([id]) => id === params.get("filter")) || filters[0];
+  const visible = transfers.filter(active[2]).filter(t =>
+    [t.request_id, t.ulpin, t.buyer_name, ...t.owner_names].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+  );
+  if (sort === "risk") visible.sort((a, b) => b.risk_score - a.risk_score);
+  if (sort === "price") visible.sort((a, b) => b.agreed_price_inr - a.agreed_price_inr);
+
+  return (
+    <>
+      <div className="reg-heading">
+        <h1>Transfer Petitions</h1>
+        <button className="tl-btn-primary" onClick={() => setCreating(true)}><Plus size={18} />New petition</button>
+      </div>
+      {creating && <NewPetition onClose={() => setCreating(false)} />}
+      <div className="tl-registry-toolbar">
+        <div className="tl-status-pills" aria-label="Filter petitions">
+          {filters.map(([id, label, match]) => (
+            <button className={"tl-filter-pill" + (active[0] === id ? " is-active" : "")}
+              key={id} aria-pressed={active[0] === id} onClick={() => setParams({ filter: id })}>
+              {label} <span>{transfers.filter(match).length}</span>
             </button>
           ))}
         </div>
-      </div>
-
-      {loading && <div className="text-xs text-[#667085]">Loading live transfer petitions...</div>}
-      {error && <div className="text-xs text-[#B42318]">{error}</div>}
-
-      {/* Queue Table */}
-      <div className="rounded-xl border border-[#D0D5DD] bg-white shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8FAFC] text-[#667085] uppercase border-b border-[#EAECF0] text-[10px] font-bold tracking-wider">
-              <tr>
-                <th className="py-3 px-4">Request ID</th>
-                <th className="py-3 px-4">Cadastral Target</th>
-                <th className="py-3 px-4">Parties</th>
-                <th className="py-3 px-4">Value</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Risk Level</th>
-                <th className="py-3 px-4 text-right">Adjudication Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F2F4F7]">
-              {!loading && !error && filteredTransfers.length === 0 && <tr><td colSpan="7" className="p-6 text-center text-xs text-[#667085]">No transfer petitions match this filter.</td></tr>}
-              {filteredTransfers.map((t) => {
-                const isHighRisk = t.risk_score >= 50 || t.status === "HIGH_RISK_BLOCKED";
-                return (
-                  <tr key={t.request_id} className="hover:bg-[#F8FAFC] transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-bold text-[#0B3A67]">
-                      {t.request_id}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-semibold text-[#101828]">
-                      <Link to={`/registrar/parcels/${t.ulpin}`} className="hover:underline">
-                        {t.ulpin}
-                      </Link>
-                    </td>
-                    <td className="py-3.5 px-4 text-[#475467]">
-                      <div>To: <strong className="text-[#101828]">{t.buyer_user_id}</strong></div>
-                      <div className="text-[11px] text-[#667085]">From: {t.seller_user_ids?.[0] || "Owner"}</div>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-semibold text-[#101828]">
-                      {formatCurrencyINR(t.agreed_price_inr)}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                          t.status === "COMMITTED"
-                            ? "bg-[#ECFDF3] text-[#027A48] border border-[#A6F4C5]"
-                            : t.status === "REJECTED" || t.status === "EXPIRED"
-                            ? "bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA]"
-                            : isHighRisk
-                            ? "bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA]"
-                            : "bg-[#FFFBEB] text-[#B54708] border border-[#FDE68A]"
-                        }`}
-                      >
-                        {t.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`font-mono font-bold text-[11px] ${
-                          isHighRisk ? "text-[#B42318]" : "text-[#027A48]"
-                        }`}
-                      >
-                        {t.risk_score ? `Score: ${t.risk_score}` : "CLEARED"}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Link
-                          to={`/registrar/transfers/${t.request_id}/verify`}
-                          className="rounded-md border border-[#B9D5F4] bg-[#EFF8FF] px-2.5 py-1 text-[11px] font-bold text-[#0B3A67] hover:bg-[#D4E6FA] flex items-center gap-1"
-                        >
-                          <KeyRound className="h-3 w-3" />
-                          <span>Verify Key</span>
-                        </Link>
-                        <Link
-                          to={`/registrar/transfers/${t.request_id}`}
-                          className="rounded-md bg-[#0B3A67] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#1769AA]"
-                        >
-                          Adjudicate →
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="tl-toolbar-right">
+          <label className="tl-toolbar-search">
+            <Search size={17} />
+            <input type="search" aria-label="Search petitions" placeholder="Petition ID, ULPIN or name"
+              value={query} onChange={event => setQuery(event.target.value)} />
+          </label>
+          <label className="tl-buyer-picker"><ArrowUpDown size={16} />
+            <select aria-label="Sort petitions" value={sort} onChange={event => setSort(event.target.value)}>
+              <option value="id">Petition ID</option>
+              <option value="risk">Highest risk</option>
+              <option value="price">Highest value</option>
+            </select>
+          </label>
         </div>
       </div>
-    </div>
+      <section className="tl-tx-board reg-list">
+        {loading && <p role="status">Loading petitions…</p>}
+        {error && <p role="alert">{error}</p>}
+        {!loading && !error && !visible.length && <p>No matching petitions.</p>}
+        {visible.length > 0 && <table className="reg-table reg-transfers">
+          <thead><tr>
+            <th>Petition / ULPIN</th><th>Seller / Buyer</th><th>Value</th><th>Risk</th><th>Status</th><th>Actions</th>
+          </tr></thead>
+          <tbody>{visible.map(t => {
+            const url = "/registrar/transfers/" + t.request_id;
+            return <tr key={t.request_id}>
+              <td><Link className="tl-tx-id-link" to={url}>{t.request_id}</Link><small>{t.ulpin}</small></td>
+              <td>{t.owner_names.join(", ") || "—"}<small>To {t.buyer_name || "—"}</small></td>
+              <td>{t.agreed_price_inr ? formatCurrencyINR(t.agreed_price_inr) : "—"}</td>
+              <td className={t.risk_score >= 50 ? "reg-high" : ""}>{t.risk_score}/100</td>
+              <td><PetitionStatus status={t.status} /></td>
+              <td><div className="reg-actions">
+                {!closed.includes(t.status) && <Link to={url + "/verify"} aria-label={"Verify token for " + t.request_id} title="Verify token"><KeyRound size={17} /></Link>}
+                <Link to={url}>Review <ChevronRight size={15} /></Link>
+              </div></td>
+            </tr>;
+          })}</tbody>
+        </table>}
+      </section>
+    </>
   );
 }
 

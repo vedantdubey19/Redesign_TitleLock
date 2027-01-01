@@ -16,6 +16,7 @@ export const transferService = {
   get: (transferId, token) => apiGet(`/v2/transfers/${encodeURIComponent(transferId)}`, token),
   create: (payload, token) => apiPost("/v2/transfers", payload, token),
   approve: (transferId, payload, token) => apiPost(`/v2/transfers/${encodeURIComponent(transferId)}/approve`, payload, token),
+  reject: (transferId, token) => apiPost(`/v2/transfers/${encodeURIComponent(transferId)}/reject`, {}, token),
   challenge: (transferId, token) => apiPost(`/v2/transfers/${encodeURIComponent(transferId)}/approval-challenge`, {}, token),
   approveSignature: (payload, token) => apiPost("/v2/transfers/approve-signature", payload, token),
   submit: (transferId, token) => apiPost(`/v2/transfers/${encodeURIComponent(transferId)}/submit`, {}, token),
@@ -32,6 +33,7 @@ export const auditService = {
 
 export const workspaceService = {
   registrar: (token) => apiGet("/workspaces/registrar", token),
+  eligibleParcels: () => apiGet("/workspaces/registrar/eligible-parcels"),
   nominee: (token) => apiGet("/workspaces/nominee", token),
   bankReport: (ulpin, token) => apiGet(`/reports/parcel/${encodeURIComponent(ulpin)}`, token),
 };
@@ -44,6 +46,7 @@ export const successionService = {
 
 export function useLiveResource(loader, token, dependencies = []) {
   const [state, setState] = useState({ data: null, loading: true, error: "" });
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -52,9 +55,9 @@ export function useLiveResource(loader, token, dependencies = []) {
       .then((data) => active && setState({ data, loading: false, error: "" }))
       .catch((error) => active && setState({ data: null, loading: false, error: error.message || "Unable to load live data." }));
     return () => { active = false; };
-  }, [token, ...dependencies]);
+  }, [token, revision, ...dependencies]);
 
-  return state;
+  return { ...state, refresh: () => setRevision(value => value + 1) };
 }
 
 export function useLiveParcels(token) {

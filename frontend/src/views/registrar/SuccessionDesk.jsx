@@ -19,7 +19,7 @@ import {
 export function SuccessionDesk() {
   const { caseId: paramCaseId } = useParams();
   const { user, token, isRestricted } = useAuth();
-  const { data: workspace, loading, error } = useLiveResource((sessionToken) => workspaceService.registrar(sessionToken), token);
+  const { data: workspace, loading, error, refresh } = useLiveResource((sessionToken) => workspaceService.registrar(sessionToken), token);
   const cases = workspace?.pending_successions || [];
 
   const activeCaseId = paramCaseId || cases[0]?.case_id;
@@ -36,22 +36,23 @@ export function SuccessionDesk() {
       await successionService.verify(caseId, "registrar-adjudication", token);
       await successionService.activate(caseId, token);
       setSuccessMsg(`Case ${caseId} certified and activated by the registry.`);
+      refresh();
     } catch (err) { setSuccessMsg(err.message || "The registry could not certify this succession case."); }
   };
 
   if (loading) return <div className="text-xs text-[#667085]">Loading live succession cases...</div>;
   if (error) return <div className="text-xs text-[#B42318]">{error}</div>;
-  if (!activeCase) return <div className="text-xs text-[#667085]">No succession cases are awaiting registrar action.</div>;
+  if (!activeCase) return <div className="text-xs text-[#667085]">{successMsg || "No succession cases are awaiting registrar action."}</div>;
 
   return (
     <div className="space-y-6 text-left animate-fade-slide-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAECF0] pb-4">
         <div>
           <h1 className="text-2xl font-bold text-[#101828]">
-            Succession Adjudication & Heir Mutation Desk
+            Succession Reviews
           </h1>
           <p className="text-xs text-[#475467]">
-            Official Sub-Registrar hearing for legal heir mutation, private key blacklisting, and title rotation under Indian Succession Act 1925.
+            Pending inheritance cases
           </p>
         </div>
       </div>
@@ -105,7 +106,7 @@ export function SuccessionDesk() {
 
           <div className="text-left sm:text-right text-xs">
             <span className="text-[#667085] block">Deceased Titleholder:</span>
-            <span className="font-bold text-[#101828]">{activeCase.deceased_name} ({activeCase.deceased_user_id})</span>
+            <span className="font-bold text-[#101828]">{activeCase.deceased_owner.name} ({activeCase.deceased_owner.user_id})</span>
           </div>
         </div>
 
@@ -114,7 +115,7 @@ export function SuccessionDesk() {
           <div>
             <span className="text-[#667085] block">Petitioner / Successor:</span>
             <span className="font-bold text-[#027A48] text-sm">{activeCase.successor_name}</span>
-            <span className="font-mono text-[10px] text-[#667085] block">{activeCase.successor_user_id}</span>
+            <span className="font-mono text-[10px] text-[#667085] block">{activeCase.successor.user_id}</span>
           </div>
           <div>
             <span className="text-[#667085] block">Death Cert Verification:</span>

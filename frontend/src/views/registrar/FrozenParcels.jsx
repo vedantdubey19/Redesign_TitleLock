@@ -8,7 +8,7 @@ import { Lock, AlertTriangle, ArrowRight, ShieldAlert } from "lucide-react";
 export function FrozenParcels() {
   const { token } = useAuth();
   const { data: parcels, loading, error } = useLiveParcels(token);
-  const frozen = parcels.filter((p) => p.title_status === "FROZEN" || p.ulpin === "UP-NOI-0009-DISPUTED");
+  const frozen = parcels.filter((p) => p.title_status === "FROZEN");
 
   return (
     <div className="space-y-6 text-left animate-fade-slide-up">

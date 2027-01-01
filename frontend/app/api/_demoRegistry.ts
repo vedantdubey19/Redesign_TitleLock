@@ -67,6 +67,18 @@ function enrichParcel(raw: JsonRecord): JsonRecord {
   };
 }
 
+const closedTransfers = ["COMMITTED", "COMPLETED", "EXPIRED", "REJECTED", "SETTLED"];
+
+function eligibleParcels(state: DemoState) {
+  const restricted = ["FROZEN", "DISPUTED", "SUCCESSION_PENDING", "CREDENTIAL_RECOVERY", "BOUNDARY_REVIEW"];
+  const pending = new Set(state.transfers.filter(t => !closedTransfers.includes(t.status)).map(t => t.ulpin));
+  return state.parcels.filter(parcel =>
+    !pending.has(parcel.ulpin) && !restricted.includes(parcel.title_status) &&
+    parcel.owners?.length && parcel.owners.every((owner: JsonRecord) =>
+      owner.status === "ACTIVE" && owner.credential_status === "ACTIVE")
+  );
+}
+
 function enrichTransfer(raw: JsonRecord, users: JsonRecord[]): JsonRecord {
   const findUserName = (uid: string | null) =>
     users.find((u) => u.id === uid)?.name || uid || "Registered Party";
@@ -567,6 +579,35 @@ export async function handleDemoApi(
   if ((path === "/v2/transfers" || path === "/transfers") && method === "POST") {
     const body = await readJsonBody(request);
     const id = `TR-${new Date().getFullYear()}-${String(state.transfers.length + 1).padStart(3, "0")}`;
+    if ("buyer_aadhaar" in body) {
+      if (session?.role !== "REGISTRAR") {
+        return NextResponse.json({ error: "Registrar access required" }, { status: 403 });
+      }
+      const parcel = eligibleParcels(state).find(p => p.ulpin === body.parcel_id);
+      if (!parcel) return NextResponse.json({ error: "Parcel is no longer eligible" }, { status: 409 });
+      const buyer = "USR-BUY-001";
+      if (body.buyer_aadhaar !== "000000000002" || parcel.owners.some((o: JsonRecord) => o.user_id === buyer)) {
+        return NextResponse.json({ error: "Enter a registered demo buyer distinct from the owners" }, { status: 422 });
+      }
+      if (!Number.isSafeInteger(body.agreed_price_inr) || body.agreed_price_inr < 1 || body.agreed_price_inr > 999999999999) {
+        return NextResponse.json({ error: "Invalid sale value" }, { status: 422 });
+      }
+      const sellers = parcel.owners.map((o: JsonRecord) => o.user_id);
+      const created = enrichTransfer({
+        request_id: id, type: "NORMAL_SALE", ulpin: parcel.ulpin,
+        seller_user_ids: sellers, buyer_user_id: buyer,
+        claimed_area_sqm: parcel.area_sqm, agreed_price_inr: body.agreed_price_inr,
+        transaction_date: new Date().toISOString().slice(0, 10),
+        status: "PENDING_OWNER_CONSENT", risk: { flags: [] },
+        authorization: {
+          required_owner_approvals: sellers.length,
+          owner_approvals: sellers.map((user_id: string) => ({ user_id, status: "PENDING" })),
+          registrar_status: "PENDING", buyer_status: "PENDING",
+        },
+      }, state.users);
+      state.transfers.unshift(created);
+      return NextResponse.json(created, { status: 201 });
+    }
     const ulpin = body.parcel_id || body.ulpin || state.parcels[0]?.ulpin;
     const created = enrichTransfer(
       {
@@ -593,7 +634,7 @@ export async function handleDemoApi(
     return NextResponse.json(created, { status: 201 });
   }
 
-  const trMatch = path.match(/^\/v2\/transfers\/([^/]+)(?:\/(approve|submit|approval-challenge))?$/);
+  const trMatch = path.match(/^\/v2\/transfers\/([^/]+)(?:\/(approve|reject|submit|approval-challenge))?$/);
   if (trMatch) {
     const [, trId, action] = trMatch;
     if (trId === "approve-signature" && method === "POST") {
@@ -609,12 +650,29 @@ export async function handleDemoApi(
         nonce: crypto.randomBytes(8).toString("hex"),
       });
     }
+    if (action === "reject" && method === "POST") {
+      if (session?.role !== "REGISTRAR") {
+        return NextResponse.json({ error: "Registrar access required" }, { status: 403 });
+      }
+      if (closedTransfers.includes(transfer.status)) {
+        return NextResponse.json({ error: "Petition already closed" }, { status: 409 });
+      }
+      transfer.authorization.registrar_status = "REJECTED";
+      transfer.status = "REJECTED";
+      return NextResponse.json(transfer);
+    }
     if (action === "approve" && method === "POST") {
+      if (session?.role === "REGISTRAR" && transfer.status === "PENDING_OWNER_CONSENT") {
+        return NextResponse.json({ error: "All required owners must consent first" }, { status: 409 });
+      }
       transfer.authorization = { ...(transfer.authorization || {}), registrar_status: "APPROVED" };
       transfer.status = "READY_TO_COMMIT";
       return NextResponse.json(transfer);
     }
     if (action === "submit" && method === "POST") {
+      if (transfer.status !== "READY_TO_COMMIT") {
+        return NextResponse.json({ error: "Complete all approvals before settling this transfer" }, { status: 409 });
+      }
       transfer.status = "COMPLETED";
       transfer.blockchain = {
         status: "CONFIRMED",
@@ -645,9 +703,15 @@ export async function handleDemoApi(
     return NextResponse.json(state.auditEvents);
   }
 
+  if (path === "/workspaces/registrar/eligible-parcels" && method === "GET") {
+    if (session?.role !== "REGISTRAR") {
+      return NextResponse.json({ error: "Registrar access required" }, { status: 403 });
+    }
+    return NextResponse.json(eligibleParcels(state));
+  }
   if (path === "/workspaces/registrar" && method === "GET") {
     return NextResponse.json({
-      pending_transfers: state.transfers.filter((t) => !["COMPLETED", "EXPIRED", "REJECTED"].includes(t.status)),
+      pending_transfers: state.transfers.filter((t) => !closedTransfers.includes(t.status)),
       pending_successions: state.successionCases.filter((s) => s.status !== "COMPLETED"),
       frozen_parcels: state.parcels.filter((p) => p.frozen),
     });

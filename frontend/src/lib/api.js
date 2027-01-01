@@ -46,6 +46,7 @@ async function send(path, options, token) {
   if (!res.ok) {
     const error = new Error(data?.error || `Request failed (HTTP ${res.status})`);
     error.status = res.status;
+    if (res.status === 429) error.retryAfter = Number(res.headers.get("Retry-After"));
     if (data?.geometry) error.geometry = data.geometry;
     throw error;
   }

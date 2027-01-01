@@ -1,13 +1,12 @@
 import React, { useState, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { findParcels, recentParcels, rememberParcel } from "./parcelSearch.js";
 import { useLiveParcels } from "../../services/liveData.js";
 import { StatusChip } from "../../components/StatusChip.jsx";
 import { formatArea, formatCurrencyINR, formatDate } from "../../lib/utils.js";
 import {
-  FileSpreadsheet,
   Search,
-  ArrowRight,
   Filter,
   ArrowLeft,
   Building2,
@@ -21,10 +20,11 @@ import {
 
 export function ParcelRegister() {
   const { ulpin: paramUlpin } = useParams();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { data: parcels, loading, error } = useLiveParcels(token);
 
-  const [filterQuery, setFilterQuery] = useState("");
+  const [params, setParams] = useSearchParams();
+  const filterQuery = params.get("q") || "";
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   // If paramUlpin is provided, show detailed RoR view for that parcel
@@ -33,24 +33,10 @@ export function ParcelRegister() {
     return parcels.find((p) => p.ulpin.toLowerCase() === paramUlpin.toLowerCase());
   }, [paramUlpin, parcels]);
 
-  const filtered = useMemo(() => {
-    return parcels.filter((p) => {
-      const matchQuery =
-        !filterQuery ||
-        p.ulpin.toLowerCase().includes(filterQuery.toLowerCase()) ||
-        p.locality.toLowerCase().includes(filterQuery.toLowerCase()) ||
-        p.survey_number.toLowerCase().includes(filterQuery.toLowerCase()) ||
-        (p.owners || []).some((o) =>
-          o.name.toLowerCase().includes(filterQuery.toLowerCase())
-        );
-
-      const matchStatus =
-        statusFilter === "ALL" ||
-        (p.title_status || "").toUpperCase().includes(statusFilter);
-
-      return matchQuery && matchStatus;
-    });
-  }, [parcels, filterQuery, statusFilter]);
+  const searching = Boolean(filterQuery.trim());
+  const filtered = findParcels(parcels, filterQuery, recentParcels(user.id)).filter(p =>
+    statusFilter === "ALL" || (p.title_status || "").toUpperCase().includes(statusFilter)
+  );
 
   if (loading) return <div className="text-xs text-[#667085]">Loading live parcel register...</div>;
   if (error) return <div className="text-xs text-[#B42318]">{error}</div>;
@@ -79,7 +65,7 @@ export function ParcelRegister() {
         <div className="rounded-xl border border-[#D0D5DD] bg-white p-6 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EAECF0] pb-4">
             <div>
-              <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="font-mono text-xl font-bold text-[#0B3A67]">
                   {detailedParcel.ulpin}
                 </h1>
@@ -194,8 +180,8 @@ export function ParcelRegister() {
               <React.Fragment key={idx}>
                 <div className="p-3 bg-[#F8FAFC] rounded-lg border border-[#EAECF0] flex justify-between">
                   <div>
-                    <span className="font-bold text-[#101828]">{h.event_type?.replace(/_/g, " ")}</span>
-                    <p className="text-[11px] text-[#667085]">{h.details || h.description}</p>
+                  <span className="font-bold text-[#101828]">{(h.type || h.event_type)?.replace(/_/g, " ")}</span>
+                    <p className="text-[11px] text-[#667085]">{h.from_owner} → {h.to_owner}</p>
                   </div>
                   <span className="font-mono text-[#344054]">{formatDate(h.date)}</span>
                 </div>
@@ -216,104 +202,49 @@ export function ParcelRegister() {
   }
 
   return (
-    <div className="space-y-6 text-left animate-fade-slide-up">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAECF0] pb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#101828]">
-            Official Cadastral Parcel Register (Record of Rights)
-          </h1>
-          <p className="mt-1 text-xs text-[#475467]">
-            Statutory RoR database containing all 12 jurisdictional cadastral parcels, tenure classifications, and health ratings.
-          </p>
-        </div>
-        <span className="font-mono text-xs text-[#667085]">
-          {filtered.length} of {parcels.length} Records
-        </span>
+    <>
+      <div className="reg-heading">
+        <h1>Parcel Explorer</h1>
+        <span>{filtered.length} {searching ? "match" : "recent search"}{filtered.length !== 1 && "es"}</span>
       </div>
-
-      {/* Filter Controls */}
-      <div className="flex flex-col sm:flex-row gap-3 rounded-xl border border-[#D0D5DD] bg-white p-3 shadow-sm text-xs">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#667085]" />
-          <input
-            type="text"
-            value={filterQuery}
-            onChange={(e) => setFilterQuery(e.target.value)}
-            placeholder="Search by ULPIN, survey number, owner name, locality..."
-            className="w-full rounded-lg border border-[#D0D5DD] bg-[#F8FAFC] py-2 pl-9 pr-3 text-xs text-[#101828] focus:border-[#0B3A67] focus:outline-none"
-          />
+      <section className="reg-panel reg-list">
+        <div className="reg-tools">
+          <label className="reg-search">
+            <Search size={17} />
+            <input type="search" aria-label="Search parcels" value={filterQuery}
+              onKeyDown={event => {
+                if (event.key === "Enter" && searching && filtered.length === 1) rememberParcel(user.id, filtered[0].ulpin);
+              }}
+              onChange={event => setParams({ q: event.target.value }, { replace: true })}
+              placeholder="ULPIN, survey number, locality or owner" />
+          </label>
+          <label className="reg-select">
+            <Filter size={16} />
+            <select value={statusFilter} aria-label="Title status" onChange={event => setStatusFilter(event.target.value)}>
+              <option value="ALL">All statuses</option>
+              <option value="VERIFIED">Verified</option>
+              <option value="REVIEW">Under review</option>
+              <option value="FROZEN">Frozen</option>
+              <option value="SUCCESSION">Succession</option>
+            </select>
+          </label>
         </div>
-
-        <div className="flex items-center gap-2">
-          <Filter className="h-4 w-4 text-[#667085]" />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#344054]"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="VERIFIED">Verified Clean</option>
-            <option value="REVIEW">Review Required</option>
-            <option value="FROZEN">Frozen</option>
-            <option value="SUCCESSION">Succession</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Denser Table */}
-      <div className="rounded-xl border border-[#D0D5DD] bg-white shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8FAFC] text-[#667085] uppercase border-b border-[#EAECF0] text-[10px] font-bold tracking-wider">
-              <tr>
-                <th className="py-3 px-4">ULPIN</th>
-                <th className="py-3 px-4">Survey / Locality</th>
-                <th className="py-3 px-4">Registered Owner</th>
-                <th className="py-3 px-4">Area</th>
-                <th className="py-3 px-4">Title Status</th>
-                <th className="py-3 px-4">Health Score</th>
-                <th className="py-3 px-4 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F2F4F7]">
-              {filtered.map((p) => (
-                <tr key={p.ulpin} className="hover:bg-[#F8FAFC] transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-[#0B3A67]">
-                    <Link to={`/registrar/parcels/${p.ulpin}`} className="hover:underline">
-                      {p.ulpin}
-                    </Link>
-                  </td>
-                  <td className="py-3 px-4 text-[#344054]">
-                    <div className="font-semibold">{p.locality}</div>
-                    <div className="font-mono text-[11px] text-[#667085]">Survey: {p.survey_number}</div>
-                  </td>
-                  <td className="py-3 px-4 font-medium text-[#101828]">
-                    {p.owners?.[0]?.name || "—"}
-                  </td>
-                  <td className="py-3 px-4 font-mono text-[#344054]">
-                    {formatArea(p.area_sqm)}
-                  </td>
-                  <td className="py-3 px-4">
-                    <StatusChip status={p.title_status} isPublic={false} size="xs" />
-                  </td>
-                  <td className="py-3 px-4 font-mono font-bold text-[#027A48]">
-                    {p.title_health_score || 95} / 100
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <Link
-                      to={`/registrar/parcels/${p.ulpin}`}
-                      className="rounded-md border border-[#D0D5DD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0B3A67] hover:bg-[#F2F4F7]"
-                    >
-                      Audit Record →
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+        {!filtered.length && <p>{searching || statusFilter !== "ALL" ? "No matching parcels." : "Search for a property to see it here."}</p>}
+        {filtered.length > 0 && <table className="reg-table reg-parcels">
+          <thead><tr><th>ULPIN</th><th>Locality / Survey</th><th>Owner</th><th>Area</th><th>Title status</th><th>Health</th></tr></thead>
+          <tbody>{filtered.map(p => (
+            <tr key={p.ulpin}>
+              <td><Link to={"/registrar/parcels/" + p.ulpin} onClick={() => rememberParcel(user.id, p.ulpin)}>{p.ulpin}</Link></td>
+              <td>{p.locality}<small>{p.survey_number}</small></td>
+              <td>{p.owners.map(o => o.name).join(", ") || "—"}</td>
+              <td>{formatArea(p.area_sqm)}</td>
+              <td><StatusChip status={p.title_status} isPublic={false} size="xs" /></td>
+              <td>{p.title_health_score}/100</td>
+            </tr>
+          ))}</tbody>
+        </table>}
+      </section>
+    </>
   );
 }
 

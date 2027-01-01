@@ -52,7 +52,7 @@ def rotate(conn, refresh_token):
 def user_for_token(conn, token):
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute("""
-            SELECT a.id, a.username, a.name, a.role
+            SELECT a.id, a.username, a.name, a.role, a.badge
             FROM sessions s JOIN accounts a ON s.account_id = a.id
             WHERE s.digest = %s AND a.active AND s.role = a.role AND s.access_expires_at > now()
               AND s.created_at > now() - interval '8 hours'

@@ -8,7 +8,7 @@ import { ShieldAlert, FileText, ArrowRight } from "lucide-react";
 export function Overrides() {
   const { token } = useAuth();
   const { data: auditEvents, loading, error } = useLiveAudit(token);
-  const overrides = auditEvents.filter((a) => a.action?.includes("OVERRIDE") || a.details?.includes("Override"));
+  const overrides = auditEvents.filter((a) => a.action?.includes("OVERRIDE"));
 
   return (
     <div className="space-y-6 text-left animate-fade-slide-up">
@@ -39,7 +39,7 @@ export function Overrides() {
                   <span className="font-mono font-bold text-[#0B3A67]">{ov.action}</span>
                   <span className="text-[#667085] font-mono text-[11px]">{formatDate(ov.timestamp)}</span>
                 </div>
-                <p className="text-[#344054]">{ov.details}</p>
+                <p className="text-[#344054]">{ov.details?.reason || ov.details?.reference}</p>
                 <div className="text-[11px] text-[#667085]">
                   Officer Badge: <strong className="text-[#101828]">{ov.actor_id}</strong> · Target: <span className="font-mono text-[#0B3A67]">{ov.ulpin}</span>
                 </div>

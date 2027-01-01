@@ -112,7 +112,9 @@ def test_limits_and_privacy(auth):
     result = auth.post(REQUEST, json=dict(body, aadhaar_number="private"))
     assert result.status_code == 422 and "private" not in result.text
     payload = challenge(auth)
-    assert auth.post(REQUEST, json=body).status_code == 429
+    limited = auth.post(REQUEST, json=body)
+    assert limited.status_code == 429
+    assert 1 <= int(limited.headers["Retry-After"]) <= 60
     wrong = dict(payload, code="123456" if payload["code"] != "123456" else "654321")
     for _ in range(5):
         assert auth.post(SIGNUP, json=wrong).status_code == 401

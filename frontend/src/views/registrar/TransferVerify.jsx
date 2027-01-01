@@ -22,7 +22,7 @@ import {
 
 export function TransferVerify() {
   const { requestId } = useParams();
-  const { user, token, isRestricted } = useAuth();
+  const { token, isRestricted } = useAuth();
   const navigate = useNavigate();
 
   const { data: transfer, loading, error } = useLiveResource(
@@ -51,7 +51,7 @@ export function TransferVerify() {
       // Check stored tokens first
       const stored = getStoredSellTokens();
       const existing = stored.find(
-        (t) => t.transfer_request_id === transfer.request_id || t.ulpin === transfer.ulpin
+        (t) => t.transfer_request_id === transfer.request_id && !t.revoked && Date.parse(t.expires_at) > Date.now()
       );
 
       if (existing && existing.token_string) {
@@ -71,7 +71,9 @@ export function TransferVerify() {
       setChecklist(result.checklist);
       setOverallValid(result.valid);
     } catch (err) {
-      setErrorMessage(err.message || "Cryptographic evaluation error.");
+      setOverallValid(false);
+      setChecklist(null);
+      setErrorMessage(err.message || "Unable to verify token.");
     } finally {
       setIsEvaluating(false);
     }
@@ -91,6 +93,7 @@ export function TransferVerify() {
     }
 
     try {
+      await transferService.approve(transfer.request_id, { sell_token: tokenInput.trim() }, token);
       const res = await transferService.submit(transfer.request_id, token);
       setCommitSuccess(res);
     } catch (err) {
@@ -148,11 +151,10 @@ export function TransferVerify() {
             <span>Conveyance Deed Committed Successfully!</span>
           </div>
           <p className="text-xs text-[#344054] leading-relaxed">
-            Nonce consumed in <code className="font-mono bg-[#EBFDF3] px-1 py-0.5 rounded">tl_nonces_v1</code>.
-            Transfer status updated to <strong className="text-[#027A48]">COMMITTED</strong>. Immutable audit record appended.
+            The token was used and the transfer was recorded in the audit log.
           </p>
           <div className="p-3 bg-white rounded-lg border border-[#A6F4C5] font-mono text-xs text-[#0B3A67] break-all">
-            Audit ID: {commitSuccess.audit_event?.id} · Tx: {commitSuccess.audit_event?.tx_hash?.slice(0, 16)}...
+            Audit ID: {commitSuccess.audit_event?.event_id}
           </div>
           <div className="pt-2">
             <button
@@ -171,35 +173,39 @@ export function TransferVerify() {
           <div className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-[#0B3A67] shrink-0" />
             <h1 className="text-sm sm:text-base font-bold text-[#101828]">
-              Cryptographic Sell Token Verification Console (15-Point Checklist)
+              Verify sell token
             </h1>
           </div>
-          <span className="text-[10px] font-mono uppercase bg-[#EFF8FF] text-[#0B3A67] px-2 py-1 rounded font-bold shrink-0 self-start sm:self-auto">
-            HMAC-SHA256 Web Crypto
-          </span>
         </div>
 
         <form onSubmit={handleManualVerify} className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-[#344054] mb-1">
-              Plaintext Serialized Sell Token String (Format: <code className="font-mono text-[#0B3A67]">TLK1.&lt;payload&gt;.&lt;signature&gt;</code>)
+            <label htmlFor="sell-token" className="block text-xs font-semibold text-[#344054] mb-1">
+              Owner sell token
             </label>
             <textarea
+              id="sell-token"
+              disabled={isEvaluating}
               rows={2}
               value={tokenInput}
-              onChange={(e) => setTokenInput(e.target.value)}
+              onChange={(e) => {
+                setTokenInput(e.target.value);
+                setOverallValid(false);
+                setChecklist(null);
+                setErrorMessage("");
+              }}
               className="w-full rounded-lg border border-[#D0D5DD] bg-[#F8FAFC] p-3 font-mono text-xs text-[#0B3A67] focus:border-[#0B3A67] focus:outline-none"
-              placeholder="Paste TLK1 token string..."
+              placeholder="Paste SELL-TOKEN-…"
             />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <button
               type="submit"
-              disabled={isEvaluating}
-              className="w-full sm:w-auto rounded-lg bg-[#0B3A67] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1769AA] disabled:opacity-50"
+              disabled={isEvaluating || !tokenInput.trim()}
+              className="tl-btn-primary"
             >
-              {isEvaluating ? "Evaluating..." : "Re-evaluate Token"}
+              {isEvaluating ? "Checking…" : "Verify token"}
             </button>
 
             {checklist && (
@@ -218,7 +224,7 @@ export function TransferVerify() {
       {checklist && (
         <div className="rounded-xl border border-[#D0D5DD] bg-white p-6 shadow-sm space-y-4">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#667085] border-b border-[#EAECF0] pb-2">
-            Section 5 Verification Checklist (All 15 Mandatory Gates)
+            Registry verification checklist
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">

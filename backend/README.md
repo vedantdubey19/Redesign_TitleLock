@@ -49,7 +49,13 @@ In a separate terminal from frontend/ run `npm ci --legacy-peer-deps` then `npm 
    VALUES ('2025550198', 'demo-registrar', 'Test Registrar', 'REGISTRAR', 'GOV-REG-0182');
    ```
 
-POST requests require the configured Origin and X-TitleLock-Request set to 1. Protected APIs require an Authorization bearer access token backed by an active session. Access tokens expire after ten minutes, and background refresh in active tabs rotates both tokens. Use HTTPS outside local development. Requests through Next.js share the proxy IP rate limit. Configure trusted ingress before deployment. Do not deploy the mock inbox. Property and workflow APIs are still pending and can return 404 after sign-in. Network failures return 503.
+POST requests require the configured Origin and X-TitleLock-Request set to 1. Protected APIs require an Authorization bearer access token backed by an active session. Access tokens expire after ten minutes, and background refresh in active tabs rotates both tokens. Use HTTPS outside local development. Requests through Next.js share the proxy IP rate limit. Configure trusted ingress before deployment. Do not deploy the mock inbox. Network failures return 503.
+
+## Local registry demo
+
+With mock OTP enabled, run `uv run python -m app.demo_registry` after migrations in a dedicated, empty demo database. The importer loads the synthetic frontend fixtures once and preserves subsequent changes. It creates the owner (9000000001), buyer (9000000002, username demo-buyer), and registrar (GOV-REG-0182). Use the normal sign-in forms and local OTP inbox. Sign in again after a full page reload.
+
+The public map reads cadastral fields from `GET /api/properties`. Owners and nominees can see linked private records. Registrars can view the full register, workspace, transfers, succession cases and audit log. Transfer settlement updates PostgreSQL ownership and history. The demo uses local registry records for verification.
 
 ## VerifyNow SMS
 

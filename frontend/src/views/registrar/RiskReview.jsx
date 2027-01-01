@@ -15,10 +15,10 @@ export function RiskReview() {
     <div className="space-y-6 text-left animate-fade-slide-up">
       <div className="border-b border-[#EAECF0] pb-4">
         <h1 className="text-2xl font-bold text-[#101828]">
-          Cadastral Risk & Fraud Assessments Register
+            Risk Reviews
         </h1>
         <p className="mt-1 text-xs text-[#475467]">
-          Automated risk scoring, boundary conflict checks, and historical gap inspections across all 12 parcels.
+            {flagged.length} flagged parcels
         </p>
       </div>
 

@@ -12,6 +12,7 @@ from psycopg_pool import ConnectionPool
 
 from .config import Settings
 from .health import router
+from .transfers import router as registry_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -34,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router, prefix="/api")
     app.state.config = config
     app.include_router(auth_router)
+    app.include_router(registry_router)
 
     public_api = {
         ("GET", "/api/health"), ("GET", "/api/ready"),
@@ -47,6 +49,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.middleware("http")
     async def require_session(request: Request, call_next):
         path = request.url.path
+        if request.method == "GET" and (
+            path == "/api/properties" or path.startswith("/api/verification/")
+        ) and "authorization" not in request.headers:
+            return await call_next(request)
         if (path == "/api" or path.startswith("/api/")) and (request.method, path) not in public_api:
             try:
                 request.state.user = await run_in_threadpool(authenticate, request)
@@ -59,7 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):
-        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+        return JSONResponse({"error": exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):

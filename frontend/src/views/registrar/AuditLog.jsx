@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useLiveAudit } from "../../services/liveData.js";
 import { formatDate } from "../../lib/utils.js";
-import { History, Search, ShieldCheck, Filter } from "lucide-react";
+import { Search } from "lucide-react";
 
 export function AuditLog() {
   const { token } = useAuth();
@@ -23,10 +23,10 @@ export function AuditLog() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAECF0] pb-4">
         <div>
           <h1 className="text-2xl font-bold text-[#101828]">
-            Immutable Sub-Registrar Audit Ledger
+            Immutable Audit Log
           </h1>
           <p className="mt-1 text-xs text-[#475467]">
-            Permanent statutory audit trail of all conveyance determinations, credential rotations, and judicial freezes.
+            Transfer, succession and credential activity
           </p>
         </div>
         <span className="font-mono text-xs text-[#667085]">
@@ -51,8 +51,8 @@ export function AuditLog() {
 
       {/* Events Table */}
       <div className="rounded-xl border border-[#D0D5DD] bg-white shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
+        <div>
+          <table className="reg-table reg-audit">
             <thead className="bg-[#F8FAFC] text-[#667085] uppercase border-b border-[#EAECF0] text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="py-3 px-4">Audit ID</th>
@@ -79,7 +79,7 @@ export function AuditLog() {
                   <td className="py-3 px-4 font-mono text-[#475467]">
                     {e.actor_id}
                   </td>
-                  <td className="py-3 px-4 text-[#475467] max-w-xs truncate">
+                  <td className="py-3 px-4 text-[#475467]">
                     {typeof e.details === "string" ? e.details : Object.keys(e.details || {}).length > 0 ? JSON.stringify(e.details) : "—"}
                   </td>
                   <td className="py-3 px-4 text-right font-mono text-[11px] text-[#667085]">

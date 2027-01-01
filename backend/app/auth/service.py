@@ -1,3 +1,4 @@
+import math
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -17,13 +18,24 @@ def issue(conn, config, purpose, identifier, source):
         cur.execute("""
             SELECT count(*) FILTER (WHERE identifier = %s) AS sends,
                    count(*) FILTER (WHERE source = %s) AS requests,
-                   bool_or(identifier = %s AND purpose = %s
-                           AND created_at > now() - interval '60 seconds') AS recent
+                   max(created_at) FILTER (WHERE identifier = %s AND purpose = %s) AS last_send,
+                   min(created_at) FILTER (WHERE identifier = %s) AS first_send,
+                   min(created_at) FILTER (WHERE source = %s) AS first_request,
+                   now() AS checked_at
             FROM otp_challenges WHERE identifier = %s OR source = %s
-        """, (identifier, source, identifier, purpose, identifier, source))
+        """, (identifier, source, identifier, purpose, identifier, source, identifier, source))
         limits = cur.fetchone()
-        if limits["recent"] or limits["sends"] >= 8 or limits["requests"] >= 60:
-            raise HTTPException(429, "Please wait before requesting another code")
+        delays = [0]
+        for key, seconds, applies in (
+            ("last_send", 60, True),
+            ("first_send", 3600, limits["sends"] >= 8),
+            ("first_request", 3600, limits["requests"] >= 60),
+        ):
+            if applies and limits[key]:
+                delays.append(seconds - (limits["checked_at"] - limits[key]).total_seconds())
+        if max(delays) > 0:
+            raise HTTPException(429, "Please wait before requesting another code",
+                                headers={"Retry-After": str(math.ceil(max(delays)))})
 
         if purpose == "registrar":
             cur.execute("SELECT * FROM accounts WHERE badge = %s", (identifier,))
@@ -86,12 +98,12 @@ def verify(conn, config, payload, purpose, identifier=None):
             cur.execute("""
                 INSERT INTO accounts (phone, username, name, role)
                 VALUES (%s, %s, %s, 'CITIZEN')
-                ON CONFLICT DO NOTHING RETURNING id, username, name, role
+                ON CONFLICT DO NOTHING RETURNING id, username, name, role, badge
             """, (row["destination"], "citizen-" + uuid4().hex, payload.full_name or "Citizen"))
             return cur.fetchone()
 
         cur.execute("""
-            SELECT id, username, name, role FROM accounts
+            SELECT id, username, name, role, badge FROM accounts
             WHERE id = %s AND active AND phone = %s AND
                 ((%s = 'registrar' AND badge = %s) OR (%s = 'citizen' AND badge IS NULL))
             FOR UPDATE

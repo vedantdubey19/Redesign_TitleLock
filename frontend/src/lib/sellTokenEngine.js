@@ -42,7 +42,8 @@ export async function generateStandardSellToken(params, authToken) {
   return tokenData;
 }
 
-export async function verifyStandardSellToken(tokenString, authToken) {
-  // Can be implemented if needed by the backend
-  return { valid: true };
+export async function verifyStandardSellToken(tokenString, transfer) {
+  return apiPost(`/v2/transfers/${encodeURIComponent(transfer.request_id)}/verify-token`, {
+    sell_token: tokenString,
+  });
 }
